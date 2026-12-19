@@ -1,0 +1,2701 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <base target="_top">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <!-- SweetAlert2 for Toast Notifications -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    body {
+      background-color: #f8f9fa;
+      padding: 20px;
+      font-size: small;
+    }
+
+    .card {
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .table-container {
+      overflow-x: auto;
+    }
+
+    .loading {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.8);
+      z-index: 10000;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .admin-only {
+      display: none;
+    }
+
+
+    /* Make XL modal use 95% of screen width */
+    @media (min-width: 1200px) {
+      .modal-xl {
+        max-width: 95% !important;
+      }
+    }
+
+    /* Ensure input text is fully visible even if disabled */
+    .modal-body input {
+      padding-left: 5px !important;
+      padding-right: 5px !important;
+      text-overflow: clip;
+    }
+
+    /* Specific fix for View Mode visibility */
+    #ledgerSection .card-header { flex-wrap: wrap; gap: 8px; }
+    #ledgerSection .btn-group .btn { white-space: nowrap; }
+
+    .view-mode-input {
+      background-color: #ffffff !important;
+      border: 1px solid #dee2e6 !important;
+      color: #000000 !important;
+      font-weight: bold;
+    }
+  </style>
+</head>
+
+<body>
+  <? if (auth.success) { ?>
+
+  <!-- Wrap your ENTIRE existing HTML (Navbar + Sections) in this div -->
+  <div id="mainAppContent">
+
+    
+    <div class="loading" id="loader">
+      <div class="spinner-border text-primary"></div>
+    </div>
+
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top mb-4 shadow">
+      <div class="container-fluid">
+        <a class="navbar-brand fw-bold" onclick="showSection('dashboardSection')">
+          <i class="bi bi-truck"></i> LOGISTICS DASHBOARD
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarNav">
+          <ul class="navbar-nav me-auto">
+            <li class="nav-item">
+              <a class="nav-link active" id="nav-trips" onclick="showSection('dashboardSection')">Trip Management</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" id="nav-ledger" onclick="showSection('ledgerSection')">Account Ledgers</a>
+            </li>
+            <!-- ADD THIS LINK -->
+            <li class="nav-item">
+              <a class="nav-link" id="nav-archive" onclick="showSection('archiveSection')">Archive Log</a>
+            </li>
+          </ul>
+          <div class="d-flex gap-2">
+            <button class="btn btn-warning btn-sm fw-bold" onclick="openVoucherModal()">🎫 Create Voucher</button>
+            <button class="btn btn-success btn-sm" onclick="openModal()">+ Add Entry</button>
+            <button class="btn btn-outline-light btn-sm" onclick="openSettings()">⚙️ Manage Data</button>
+          </div>
+          <div class="d-flex align-items-center gap-3 ms-3">
+            <span class="text-light small" id="userDisplay"></span>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div id="dashboardSection">
+      <!-- All your existing code: Filter Section, Table, Pagination goes here -->
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Logistics Dashboard</h2>
+      </div>
+
+      <!-- Filter Section -->
+      <div class="card mb-3 shadow-sm">
+        <div class="card-header bg-light py-2"><strong><i class="bi bi-filter"></i> Filters</strong></div>
+        <div class="card-body">
+          <div class="row g-2">
+            <!-- Global Search -->
+            <div class="col-md-12 mb-2">
+              <input type="text" id="globalSearch" class="form-control" placeholder="🔍 Global Search (any column)..." oninput="applyFilters()">
+            </div>
+
+            <!-- Column Specific Filters -->
+            <div class="col-md-3">
+              <label class="small fw-bold">Ref No</label>
+              <input class="form-control form-control-sm" list="list_2" id="f_2" placeholder="Search Ref..." oninput="handleColumnFilter(2, this.value)">
+              <datalist id="list_2"></datalist>
+            </div>
+            <div class="col-md-3">
+              <label class="small fw-bold">Party Name</label>
+              <input class="form-control form-control-sm" list="list_3" id="f_3" placeholder="Search Party..." oninput="handleColumnFilter(3, this.value)">
+              <datalist id="list_3"></datalist>
+            </div>
+            <div class="col-md-3">
+              <label class="small fw-bold">From</label>
+              <input class="form-control form-control-sm" list="list_4" id="f_4" placeholder="Search From..." oninput="handleColumnFilter(4, this.value)">
+              <datalist id="list_4"></datalist>
+            </div>
+            <div class="col-md-3">
+              <label class="small fw-bold">To Location</label>
+              <input class="form-control form-control-sm" list="list_5" id="f_5" placeholder="Search To..." oninput="handleColumnFilter(5, this.value)">
+              <datalist id="list_5"></datalist>
+            </div>
+            <div class="col-md-4">
+              <label class="small fw-bold">Transporter</label>
+              <input class="form-control form-control-sm" list="list_7" id="f_7" placeholder="Search Transporter..." oninput="handleColumnFilter(7, this.value)">
+              <datalist id="list_7"></datalist>
+            </div>
+            <div class="col-md-4">
+              <label class="small fw-bold">Vehicle No</label>
+              <input class="form-control form-control-sm" list="list_8" id="f_8" placeholder="Search Vehicle..." oninput="handleColumnFilter(8, this.value)">
+              <datalist id="list_8"></datalist>
+            </div>
+            <div class="col-md-4">
+              <label class="small fw-bold">Contractor</label>
+              <input class="form-control form-control-sm" list="list_11" id="f_11" placeholder="Search Contractor..." oninput="handleColumnFilter(11, this.value)">
+              <datalist id="list_11"></datalist>
+            </div>
+            <div class="col-md-4">
+              <label class="small fw-bold">Type</label>
+              <select class="form-select form-select-sm" id="tripTypeFilter" onchange="applyFilters()">
+                <option value="">All (Freight + Hamalli)</option>
+                <option value="Transporter">Transporter (Freight)</option>
+                <option value="Contractor">Contractor (Hamalli)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dashboard Table -->
+      <div class="card shadow-sm">
+        <div class="card-body p-0">
+          <div class="table-container">
+            <table class="table table-hover mb-0" id="mainTable">
+              <thead class="table-dark">
+                <tr id="tableHead"></tr>
+              </thead>
+              <tbody id="tableBody"></tbody>
+            </table>
+          </div>
+        </div>
+        <!-- Pagination Footer -->
+        <div class="card-footer d-flex justify-content-between align-items-center bg-white py-3">
+          <div class="d-flex align-items-center gap-2">
+            <span class="small text-muted">Rows per page:</span>
+            <select class="form-select form-select-sm" style="width: auto;" id="pageSize" onchange="changePageSize(this.value)">
+              <option value="10">10</option>
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </div>
+          <div id="paginationInfo" class="small text-muted"></div>
+          <nav>
+            <ul class="pagination pagination-sm mb-0" id="paginationButtons"></ul>
+          </nav>
+        </div>
+      </div>
+
+    </div>
+
+    <div id="ledgerSection" style="display:none;">
+      <!-- Your Ledger/Statement of Account code goes here -->
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Account Statements</h2>
+        <button class="btn btn-outline-secondary btn-sm" onclick="showSection('dashboardSection')">← Back to Dashboard</button>
+      </div>
+      <div class="card shadow">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+          <h5 class="mb-0">Statement of Account (Ledger) </h5>
+          <!-- Inside the Card Header of ledgerSection -->
+          <div class="d-flex gap-2">
+            <div class="btn-group btn-group-sm" role="group">
+              <button type="button" class="btn btn-light active" id="viewDetailBtn" onclick="setLedgerView('detail')">Detailed</button>
+              <button type="button" class="btn btn-outline-light" id="viewGroupBtn" onclick="setLedgerView('group')">Party-wise</button>
+              <button type="button" class="btn btn-outline-light" id="viewPayBtn" onclick="setLedgerView('pay')">Payments</button>
+            </div>
+                        <select id="ledgerType" class="form-select form-select-sm" style="width: 210px;" onchange="fetchLedger(); updateLedgerDatalist();">
+              <option value="ALL" selected>All (Freight + Hamalli)</option>
+              <option value="Transporter">Transporter (Freight)</option>
+              <option value="Contractor">Contractor (Hamalli)</option>
+            </select>
+
+            <input type="text" id="ledgerEntity" list="ledgerEntityOptions" class="form-control form-control-sm"
+                  placeholder="Select Name..." oninput="fetchLedger()">
+            <datalist id="ledgerEntityOptions"></datalist>
+
+            <input type="date" id="ledgerStart" class="form-control form-control-sm" onchange="fetchLedger()">
+            <input type="date" id="ledgerEnd" class="form-control form-control-sm" onchange="fetchLedger()">
+
+          </div>
+
+        </div>
+        <div class="card-body">
+          <!-- PAYMENTS VIEW: all payments date-wise and mode-wise -->
+          <div id="ledgerPayView" style="display:none;">
+            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+              <div class="small text-muted">Payments made in the selected period (Name and dates above apply)</div>
+              <div class="d-flex gap-2">
+                <select id="payTypeFilter" class="form-select form-select-sm" style="width:210px" onchange="renderPaymentsView()">
+                  <option value="">All (Freight + Hamalli)</option>
+                  <option value="Transporter">Transporter (Freight)</option>
+                  <option value="Contractor">Contractor (Hamalli)</option>
+                </select>
+                <select id="payModeFilter" class="form-select form-select-sm" style="width:180px" onchange="renderPaymentsView()">
+                  <option value="">All Modes</option>
+                </select>
+              </div>
+            </div>
+            <div class="row g-2 text-center mb-3" id="paySummary"></div>
+            <div class="table-container">
+              <table class="table table-sm table-bordered shadow-sm mb-0">
+                <thead class="table-dark">
+                  <tr>
+                    <th>Date</th><th>Paid To</th><th>Type</th><th>Trip / Ref</th><th>Mode</th>
+                    <th>Txn ID / UTR</th><th>Remarks</th><th class="text-end">Amount</th><th></th>
+                  </tr>
+                </thead>
+                <tbody id="payBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="ledgerSummaryCards" class="row g-2 mb-2">
+            <div class="col-md-4">
+              <div class="border rounded p-2 bg-light">
+                <small class="text-muted uppercase fw-bold">Opening Balance</small>
+                <h4 id="sumOpening">0.00</h4>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="border rounded p-2 bg-light">
+                <small class="text-muted uppercase fw-bold">Period Balance</small>
+                <h4 id="sumPeriod">0.00</h4>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="border rounded p-2 bg-primary text-white">
+                <small class="uppercase fw-bold">Net Outstanding</small>
+                <h4 id="sumTotal">0.00</h4>
+              </div>
+            </div>
+          </div>
+
+          <div id="ledgerGroupView" style="display:none;">
+            <table class="table table-sm table-bordered mt-3 shadow-sm">
+              <thead class="table-dark" id="groupHead"></thead>
+              <tbody id="groupBody"><tr><td colspan="7" class="text-center">Loading...</td></tr></tbody>
+            </table>
+          </div>
+
+          <table class="table table-sm table-bordered mt-3 shadow-sm" id="ledgerDetailTable">
+            <thead class="table-dark" id="ledgerHead">
+              <tr>
+                <th>Name</th>
+                <th>Date</th>
+                <th>Type</th>
+                <th class="text-end">Description</th>
+                <th class="text-end">Debit (Due)</th>
+                <th class="text-end">Credit (Paid)</th>
+                <th class="text-end">Net Outstanding</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody">
+              <tr>
+                <td colspan="7" class="text-center">Select an Entity to view details</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Archive Section -->
+    <div id="archiveSection" style="display:none;">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Archived Trips</h2>
+        <div class="d-flex gap-2">
+          <select id="archiveTypeFilter" class="form-select form-select-sm" style="width:210px" onchange="applyArchiveFilter()">
+            <option value="">All (Freight + Hamalli)</option>
+            <option value="Transporter">Transporter (Freight)</option>
+            <option value="Contractor">Contractor (Hamalli)</option>
+          </select>
+          <input type="text" id="archiveSearch" class="form-control form-control-sm" placeholder="🔍 Search Archive..." oninput="applyArchiveFilter()">
+          <button class="btn btn-outline-secondary btn-sm" onclick="refreshArchive()">🔄 Refresh</button>
+        </div>
+      </div>
+      
+      <div class="card shadow-sm">
+        <div class="table-container">
+          <table class="table table-hover table-striped mb-0">
+            <thead class="table-secondary" id="archiveHead"></thead>
+            <tbody id="archiveBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Entry Modal -->
+    <div class="modal fade" id="entryModal" tabindex="-1">
+      <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="modalTitle">Add New Trip</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <form id="entryForm">
+
+              <!-- ADD THESE TWO HIDDEN INPUTS BACK -->
+              <input type="hidden" id="rowIdx">
+              <input type="hidden" id="entryNo">
+              <input type="hidden" id="editTripId">
+
+              <!-- COMMON HEADER (Added "From" field here) -->
+              <div class="card bg-light mb-3">
+                <!-- <div class="card-body row g-2">
+                  <div class="col-md-2">
+                    <label class="form-label fw-bold">Date</label>
+                    <input type="date" class="form-control form-control-sm" id="common_date" required>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label fw-bold">Transporter</label>
+                    <div class="input-group input-group-sm">
+                      <input class="form-control" list="vendorOptions" id="common_vendor" oninput="updateVendorPhone()" placeholder="Search Transporter..." required>
+                      <button class="btn btn-outline-secondary" type="button" onclick="quickAddVendorModal()">+</button>
+                    </div>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label fw-bold">From</label>
+                    <input type="text" class="form-control form-control-sm" list="locationOptions" id="common_from" placeholder="Enter Origin" required>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label fw-bold">Vehicle No</label>
+                    <input type="text" class="form-control form-control-sm" id="common_vehicleNo">
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label fw-bold">Phone</label>
+                    <input type="text" class="form-control form-control-sm" id="common_vendorN" readonly placeholder="Auto-filled">
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label fw-bold text-primary">Freight Amount</label>
+                    <input type="number" class="form-control form-control-sm border-primary" id="common_freight" value="0" step="0.01" required>
+                  </div>
+                  <div class="col-md-12 mt-2">
+                    <label class="form-label fw-bold">Trip Remark</label>
+                    <textarea class="form-control form-control-sm" id="common_remark" rows="1" placeholder="Common remark for this trip"></textarea>
+                  </div>
+                </div> -->
+
+                <div class="card-body row g-3">
+                  <div class="col-md-2">
+                    <label class="form-label fw-bold">Date</label>
+                    <input type="date" class="form-control form-control-sm" id="common_date" required>
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label fw-bold">Transporter</label>
+                    <div class="input-group input-group-sm">
+                      <input class="form-control" list="vendorOptions" id="common_vendor" oninput="updateVendorPhone()" placeholder="Search Transporter..." required>
+                      <button class="btn btn-outline-secondary" type="button" onclick="quickAddVendorModal()">+</button>
+                    </div>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label fw-bold">From (Origin)</label>
+                    <div class="input-group input-group-sm">
+                      <input type="text" class="form-control" list="locationOptions" id="common_from" placeholder="Origin" required>
+                      <button class="btn btn-outline-secondary" type="button" onclick="quickAddLocationModal(this)">+</button>
+                    </div>
+                  </div>
+                  <div class="col-md-2">
+                    <label class="form-label fw-bold">Vehicle No</label>
+                    <input type="text" class="form-control form-control-sm" id="common_vehicleNo">
+                  </div>
+                  <!-- Increased width for Freight to accommodate large numbers -->
+                  <div class="col-md-3">
+                    <label class="form-label fw-bold text-primary">Freight Amount (Total)</label>
+                    <input type="number" class="form-control form-control-sm border-primary fw-bold" id="common_freight" value="0" step="0.01" required>
+                  </div>
+                  
+                  <!-- Moved Phone and Remark to a second row inside the header for better spacing -->
+                  <div class="col-md-3">
+                    <label class="form-label fw-bold small">Transporter Phone</label>
+                    <input type="text" class="form-control form-control-sm" id="common_vendorN" readonly placeholder="Auto-filled">
+                  </div>
+                  <div class="col-md-9">
+                    <label class="form-label fw-bold small">Trip Remark</label>
+                    <input type="text" class="form-control form-control-sm" id="common_remark" placeholder="General remarks for this trip">
+                  </div>
+                </div>
+              </div>
+
+              <!-- REPEATING ROWS SECTION -->
+              <div id="itemsContainer">
+                <!-- First Item (Always exists) -->
+                <div class="item-row card mb-2">
+                  <div class="card-body row g-2">
+                    <div class="col-md-3">
+                      <label class="small fw-bold">Party Name</label>
+                      <div class="input-group input-group-sm">
+                        <!-- Changed: Removed datalist from inside here -->
+                        <input class="form-control p-name-input" list="partyOptions" placeholder="Search Party..." required>
+                        <button class="btn btn-outline-secondary" type="button" onclick="quickAddPartyModal(this)">+</button>
+                      </div>
+                    </div>
+                    <div class="col-md-2">
+                      <label class="small fw-bold">Ref No</label>
+                      <input type="text" class="form-control form-control-sm ref-input" required>
+                    </div>
+                    <div class="col-md-1">
+                      <label class="small fw-bold">Carton</label>
+                      <!-- Added oninput -->
+                      <input type="number" class="form-control form-control-sm carton-input" oninput="calculateHamalli(this)" required>
+                    </div>
+                    <div class="col-md-2">
+                      <label class="small fw-bold">To Location</label>
+                      <div class="input-group input-group-sm">
+                        <input type="text" class="form-control to-input" list="locationOptions" required>
+                        <button class="btn btn-outline-secondary" type="button" onclick="quickAddLocationModal(this)">+</button>
+                      </div>
+                    </div>
+                    <div class="col-md-2">
+                      <label class="small fw-bold">Contractor</label>
+                      <div class="input-group input-group-sm">
+                        <input type="text" class="form-control contractor-input" list="contractorOptions" oninput="calculateHamalli(this)" placeholder="Search..." required>
+                        <button class="btn btn-outline-secondary" type="button" onclick="quickAddContractorModal(this)">+</button>
+                      </div>
+                    </div>
+                    <div class="col-md-1">
+                      <label class="small fw-bold">Hamalli</label>
+                      <!-- Added value="0" and required -->
+                      <input type="number" class="form-control form-control-sm hamalli-input" value="0" step="0.01" required>
+                    </div>
+                    <div class="col-md-1 d-flex align-items-end">
+                      <button type="button" class="btn btn-sm btn-danger w-100" onclick="removeBatchRow(this)" disabled>✕</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- MOVE DATALISTS HERE (Outside the repeating container) -->
+              <datalist id="partyOptions"></datalist>
+              <datalist id="vendorOptions"></datalist>
+              <datalist id="contractorOptions"></datalist>
+              <datalist id="locationOptions"></datalist>
+
+              <div class="d-flex justify-content-between mt-3">
+                <button type="button" class="btn btn-outline-primary btn-sm" onclick="addBatchRow()">+ Add More Party to this Trip</button>
+                <button type="submit" class="btn btn-primary">Save Entire Trip</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Add Party Modal -->
+    <div class="modal fade" id="quickAddPartyModal" tabindex="-1" style="z-index: 1065;">
+      <div class="modal-dialog modal-sm">
+        <div class="modal-content border-success shadow">
+          <div class="modal-header bg-success text-white">
+            <h6 class="modal-title">New Party</h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="text" id="quickPartyName" class="form-control mb-2" placeholder="Party Name">
+            <button class="btn btn-success w-100" onclick="processQuickParty()">Add & Select</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Add Vendor Modal -->
+    <div class="modal fade" id="quickAddVendorModal" tabindex="-1" style="z-index: 1060;">
+      <div class="modal-dialog modal-sm">
+        <div class="modal-content border-primary shadow">
+          <div class="modal-header bg-primary text-white">
+            <h6 class="modal-title">New Vendor</h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="text" id="quickVendorName" class="form-control mb-2" placeholder="Vendor Name">
+            <input type="text" id="quickVendorPhone" class="form-control mb-2" placeholder="Phone Number">
+            <button class="btn btn-primary w-100" onclick="processQuickVendor()">Add & Select</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Add Location Modal -->
+    <div class="modal fade" id="quickAddLocationModal" tabindex="-1" style="z-index: 1070;">
+      <div class="modal-dialog modal-sm">
+        <div class="modal-content border-info shadow">
+          <div class="modal-header bg-info text-white">
+            <h6 class="modal-title">New Location</h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="text" id="quickLocName" class="form-control mb-2" placeholder="Location Name">
+            <button class="btn btn-info text-white w-100" onclick="processQuickLocation()">Add & Select</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Add Contractor Modal -->
+    <div class="modal fade" id="quickAddContractorModal" tabindex="-1" style="z-index: 1070;">
+      <div class="modal-dialog modal-sm">
+        <div class="modal-content border-dark shadow">
+          <div class="modal-header bg-dark text-white">
+            <h6 class="modal-title">New Contractor</h6>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="text" id="quickContName" class="form-control mb-2" placeholder="Contractor Name">
+            <input type="number" id="quickContWage" class="form-control mb-2" placeholder="Wage per Carton">
+            <button class="btn btn-dark w-100" onclick="processQuickContractor()">Add & Select</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal with Tabs -->
+    <div class="modal fade" id="settingsModal" tabindex="-1">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">Manage Dropdowns</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <!-- Tab Navigation -->
+            <ul class="nav nav-tabs" id="settingsTabs" role="tablist">
+              <li class="nav-item">
+                <button class="nav-link active" id="party-tab" data-bs-toggle="tab" data-bs-target="#party-pane" type="button">Parties</button>
+              </li>
+              <li class="nav-item">
+                <button class="nav-link" id="vendor-tab" data-bs-toggle="tab" data-bs-target="#vendor-pane" type="button">Transporter</button>
+              </li>
+              <li class="nav-item">
+                <button class="nav-link" id="contractor-tab" data-bs-toggle="tab" data-bs-target="#contractor-pane" type="button">Contractors</button>
+              </li>
+              <li class="nav-item">
+                <button class="nav-link" id="location-tab" data-bs-toggle="tab" data-bs-target="#location-pane" type="button">Locations</button>
+              </li>
+              <li class="nav-item">
+                <button class="nav-link" id="mode-tab" data-bs-toggle="tab" data-bs-target="#mode-pane" type="button">Payment Modes</button>
+              </li>
+              
+            </ul>
+
+            <!-- Tab Content -->
+            <div class="tab-content p-3 border border-top-0">
+              <!-- Party Tab -->
+              <div class="tab-pane fade show active" id="party-pane">
+                <h6>Add New Party</h6>
+                <div class="input-group mb-4">
+                  <input type="text" id="newParty" class="form-control" placeholder="Enter Party Name">
+                  <button class="btn btn-primary" onclick="addDropdown('party')">Add Party</button>
+                </div>
+                <div style="max-height: 300px; overflow-y: auto;">
+                  <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Party Name</th>
+                        <th width="100">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="partyListTable"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Vendor Tab -->
+              <div class="tab-pane fade" id="vendor-pane">
+                <h6>Add New Vendor</h6>
+                <div class="row g-2 mb-4">
+                  <div class="col-md-5"><input type="text" id="newVendor" class="form-control" placeholder="Vendor Name">
+                  </div>
+                  <div class="col-md-4"><input type="text" id="newVendorPhone" class="form-control" placeholder="Phone Number">
+                  </div>
+                  <div class="col-md-3">
+                    <button class="btn btn-primary w-100" onclick="addDropdown('vendor')">Add Vendor</button></div>
+                </div>
+                <div style="max-height: 300px; overflow-y: auto;">
+                  <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Vendor Name</th>
+                        <th>Phone</th>
+                        <th width="100">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="vendorListTable"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Contractor Tab -->
+              <div class="tab-pane fade" id="contractor-pane">
+                <h6>Add New Contractor</h6>
+                <div class="row g-2 mb-4">
+                  <div class="col-md-5"><input type="text" id="newContractor" class="form-control" placeholder="Contractor Name">
+                  </div>
+                  <div class="col-md-4"><input type="number" id="newContractorWage" class="form-control" placeholder="Wage per Carton">
+                  </div>
+                  <div class="col-md-3">
+                    <button class="btn btn-primary w-100" onclick="addDropdown('contractor')">Add</button></div>
+                </div>
+                <div style="max-height: 300px; overflow-y: auto;">
+                  <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                      <tr>
+                        <th>Name</th>
+                        <th>Wage/Carton</th>
+                        <th width="100">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="contractorListTable"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Location Tab -->
+              <div class="tab-pane fade" id="location-pane">
+                <h6>Manage Locations (From/To)</h6>
+                <div class="input-group mb-3">
+                  <input type="text" id="newLocation" class="form-control" placeholder="City/Point Name">
+                  <button class="btn btn-primary" onclick="addDropdown('location')">Add Location</button>
+                </div>
+                <div style="max-height: 250px; overflow-y: auto;">
+                  <table class="table table-sm table-bordered">
+                    <tbody id="locationListTable"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="tab-pane fade" id="mode-pane">
+                <h6>Manage Payment Modes</h6>
+                <div class="input-group mb-3">
+                  <input type="text" id="newMode" class="form-control" placeholder="e.g. G-Pay, Cash, Cheque">
+                  <button class="btn btn-primary" onclick="addDropdown('mode')">Add Mode</button>
+                </div>
+                <div style="max-height: 250px; overflow-y: auto;">
+                  <table class="table table-sm table-bordered">
+                    <tbody id="modeListTable"></tbody>
+                  </table>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Payment Ledger Modal -->
+    <div class="modal fade" id="paymentModal" tabindex="-1">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header bg-dark text-white">
+            <h5 class="modal-title">Record Payment</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="alert alert-info py-2 small">
+              <strong>Trip:</strong> <span id="payTripId"></span> |
+              <strong>Vendor:</strong> <span id="payVendor"></span>
+            </div>
+            <form id="paymentForm">
+              <input type="hidden" id="payRefNo">
+              <div class="row g-3">
+                <div class="col-12">
+                  <div class="d-flex justify-content-between align-items-center bg-light p-2 border rounded">
+                    <span class="small fw-bold text-muted uppercase">Payment Category:</span>
+                    <span id="payCategoryLabel" class="badge bg-primary fs-6">Detecting...</span>
+                    <input type="hidden" id="payCategory"> <!-- Hidden field for the script to use -->
+                  </div>
+                </div>
+                <div class="col-6">
+                  <label class="small fw-bold">Total Freight</label>
+                  <input type="text" class="form-control" id="payTotal" readonly>
+                </div>
+                <div class="col-6">
+                  <label class="small fw-bold text-danger">Pending Balance</label>
+                  <input type="text" class="form-control bg-light" id="payBalance" readonly>
+                </div>
+                <div class="col-6">
+                  <label class="small fw-bold">Payment Date</label>
+                  <input type="date" class="form-control" id="payDate" required>
+                </div>
+                <div class="col-6">
+                  <label class="small fw-bold">Amount Paying Now</label>
+                  <input type="number" class="form-control border-primary" id="payAmount" required>
+                </div>
+                <div class="col-6">
+                  <label class="small fw-bold">Mode</label>
+                  <select class="form-select" id="payMode">
+                    <!-- Dynamic options will be injected here -->
+                  </select>
+                </div>
+                <div class="col-6">
+                  <label class="small fw-bold">Trans. ID / Ref</label>
+                  <input type="text" class="form-control" id="payTxId">
+                </div>
+                <div class="col-12">
+                  <label class="small fw-bold">Remarks</label>
+                  <textarea class="form-control" id="payRemarks" rows="1"></textarea>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary w-100 mt-4">Confirm Payment</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Payment Modal (from party-wise ledger) -->
+    <div class="modal fade" id="editPaymentModal" tabindex="-1">
+      <div class="modal-dialog modal-md">
+        <div class="modal-content">
+          <div class="modal-header bg-warning text-dark">
+            <h5 class="modal-title fw-bold">Edit Payment</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="epRow">
+            <div class="row g-3">
+              <div class="col-12"><b id="epName"></b></div>
+              <div class="col-md-6"><label class="small fw-bold">Payment Date</label><input type="date" id="epDate" class="form-control"></div>
+              <div class="col-md-6"><label class="small fw-bold">Amount</label><input type="number" id="epAmount" class="form-control"></div>
+              <div class="col-md-6"><label class="small fw-bold">Mode</label><select id="epMode" class="form-select"></select></div>
+              <div class="col-md-6"><label class="small fw-bold">Transaction ID</label><input type="text" id="epTxId" class="form-control"></div>
+              <div class="col-12"><label class="small fw-bold">Remarks</label><textarea id="epRemarks" class="form-control" rows="1"></textarea></div>
+            </div>
+          </div>
+          <div class="modal-footer"><button type="button" class="btn btn-primary w-100 fw-bold" onclick="savePaymentEdit()">Save Changes</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Create Voucher Modal -->
+    <div class="modal fade" id="voucherModal" tabindex="-1">
+      <div class="modal-dialog modal-md">
+        <div class="modal-content">
+          <div class="modal-header bg-warning text-dark">
+            <h5 class="modal-title fw-bold">🎫 Payment Voucher</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="row g-3">
+              <!-- Row 1: Type and Name -->
+              <div class="col-md-6">
+                <label class="small fw-bold">Voucher For:</label>
+                <select id="vouchType" class="form-select" onchange="updateVoucherDatalist()">
+                  <option value="Transporter">Transporter (Freight)</option>
+                  <option value="Contractor">Contractor (Hamalli)</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="small fw-bold">Select Name:</label>
+                <input type="text" id="vouchName" list="vouchOptions" class="form-control" placeholder="Search name..." onchange="fetchVoucherBalance()">
+                <datalist id="vouchOptions"></datalist>
+              </div>
+
+              <!-- Outstanding Display -->
+              <div class="col-12">
+                <div class="card bg-light border-0">
+                  <div class="card-body text-center py-2">
+                    <small class="text-muted text-uppercase fw-bold">Total Pending Amount</small>
+                    <h3 id="vouchPendingDisplay" class="text-danger mb-0">₹ 0.00</h3>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Row 2: Date and Amount -->
+              <div class="col-md-6">
+                <label class="small fw-bold">Payment Date</label>
+                <input type="date" id="vouchDate" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="small fw-bold">Amount to Pay</label>
+                <input type="number" id="vouchAmount" class="form-control border-primary" placeholder="0.00">
+              </div>
+
+              <!-- Row 3: Ref No and Mode -->
+              <div class="col-md-6">
+                <label class="small fw-bold">Ref No / Bill No</label>
+                <input type="text" id="vouchRef" class="form-control" placeholder="Optional">
+              </div>
+              <div class="col-md-6">
+                <label class="small fw-bold">Payment Mode</label>
+                <select id="vouchMode" class="form-select">
+                  <!-- Dynamic options will be injected here -->
+                </select>
+              </div>
+
+              <!-- Row 4: Transaction ID -->
+              <div class="col-12">
+                <label class="small fw-bold">Transaction ID / UTR No.</label>
+                <input type="text" id="vouchTxId" class="form-control" placeholder="Enter bank reference number">
+              </div>
+
+              <!-- Row 5: Remarks -->
+              <div class="col-12">
+                <label class="small fw-bold">Payment Remarks</label>
+                <textarea id="vouchRemarks" class="form-control" rows="1" placeholder="Add any notes..."></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-primary w-100 fw-bold py-2" onclick="submitVoucher()">Confirm Payment & Generate Voucher</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  
+  <script>
+    // ONLY define the variable here. Do not call functions yet.
+    var currentUser = { 
+      email: "<?= auth.user.email ?>", 
+      name: "<?= auth.user.name ?>", 
+      role: "<?= auth.user.role ?>" 
+    };
+  </script>
+
+  <? } else { ?>
+    <!-- 2. UNAUTHORIZED VIEW: Shown if credentials don't match the Hamali Sheet -->
+    <div style="height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #f8f9fa; text-align: center; padding: 20px;">
+      <div style="font-size: 80px;">🚫</div>
+      <h1 style="color: #dc3545; font-weight: bold;">Access Denied</h1>
+      <p style="color: #6c757d; max-width: 400px;">
+        You are not authorized to access the Logistics Management System. 
+        Please contact the administrator if you believe this is an error.
+      </p>
+      <div style="margin-top: 20px; font-size: 12px; color: #adb5bd;">
+        Attempted login: <?= auth.email || 'No email provided' ?>
+      </div>
+      <div style="font-size:12px; color:#adb5bd;">
+  Reason: <?= auth.reason || 'Unknown' ?>
+</div>
+    </div>
+  <? } ?>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    let fullData = [];
+    const hiddenColumns = ['VEHICLE NO.', 'PHONE', 'REMARK', 'ADDED BY'];
+    let visibleIndices = []; // To keep track of which column indices to show
+
+    // let globalFromLocs = [];
+    // let globalToLocs = [];
+    let globalLocations = []; // Replaces globalFromLocs and globalToLocs
+
+
+  // 1. Add a global array for Parties
+  let globalParties = []; 
+  let globalVendors = [];
+  let globalPayments = {}; // New: Store payment sums
+
+  // Global Variables (Initialized to prevent null errors elsewhere)
+  let globalTripTotals = {};
+
+  let currentSort = { colIdx: null, asc: true };
+  let columnFilters = {};
+  let tableHeaders = [];
+
+  // Pagination State
+  let currentPage = 1;
+  let rowsPerPage = 10;
+  let filteredData = []; // Holds data after search/sort but before pagination
+
+  let currentTargetInput = null; // Global variable to track which input to fill
+
+  // Global variable to keep track of the trip being paid
+  let activeTripIdForPayment = "";
+
+  // Global Toast Helper
+  const Toast = Swal.mixin({
+    toast: true,
+    position: 'top-end',
+    showConfirmButton: false,
+    timer: 3000,
+    timerProgressBar: true
+  });
+
+  // Add this to your global variables at the top
+  let globalContractorWages = {}; 
+
+  // --- STARTUP LOGIC (Must be at the very bottom) ---
+
+  function applyUserPermissions() {
+      // Ensure content is visible
+      const mainContent = document.getElementById('mainAppContent');
+      if (mainContent) mainContent.style.display = 'block';
+      
+      // Update UI
+      const userDisplay = document.getElementById('userDisplay');
+      if (userDisplay) {
+        userDisplay.innerText = `👤 ${currentUser.name} (${currentUser.role})`;
+      }
+
+      // Handle Role visibility
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.style.display = (currentUser.role === 'Admin') ? 'inline-block' : 'none';
+      });
+
+      // Load Data
+      refreshData();
+      loadDropdowns(function() {
+        updateLedgerDatalist();
+        fetchLedger(true); 
+      });
+      loadPaymentModes();
+  }
+
+  // Final event listener to kick everything off
+  document.addEventListener('DOMContentLoaded', function() {
+      const today = new Date().toISOString().split('T')[0];
+      const s = document.getElementById('ledgerStart');
+      const e = document.getElementById('ledgerEnd');
+      if(s) s.value = today;
+      if(e) e.value = today;
+
+      // Start the app if currentUser exists
+      if (typeof currentUser !== 'undefined') {
+          applyUserPermissions();
+      }
+  });
+
+  function updateLedgerDatalist() {
+    const type = document.getElementById('ledgerType').value;
+    const list = document.getElementById('ledgerEntityOptions');
+    const input = document.getElementById('ledgerEntity');
+    input.value = ""; 
+    
+    let options = [];
+    const vendorNames = globalVendors.map(v => v.name);
+    const contractorNames = Object.keys(globalContractorWages);
+
+    if (type === 'Transporter') {
+      options = vendorNames;
+    } else if (type === 'Contractor') {
+      options = contractorNames;
+    } else {
+      // Merge both for "ALL" view
+      options = [...new Set([...vendorNames, ...contractorNames])];
+    }
+    
+    list.innerHTML = options.map(name => `<option value="${name}">`).join('');
+  }
+
+  let ledgerTimer;
+  // 1. Updated fetchLedger to allow immediate execution
+  function fetchLedger(immediate = false) {
+    clearTimeout(ledgerTimer);
+
+    const performFetch = () => {
+      const type = document.getElementById('ledgerType').value;
+      const name = document.getElementById('ledgerEntity').value;
+      const start = document.getElementById('ledgerStart').value;
+      const end = document.getElementById('ledgerEnd').value;
+
+      showLoader(true);
+      google.script.run
+        .withSuccessHandler(function(res) {
+          showLoader(false);
+          renderLedgerTable(res);
+        })
+        .withFailureHandler(function(err) {
+          showLoader(false);
+          console.error(err);
+        })
+        .getEntityLedger(type, name, start, end);
+    };
+
+    if (immediate) {
+      performFetch();
+    } else {
+      ledgerTimer = setTimeout(performFetch, 400);
+    }
+  }
+
+
+  function renderLedgerTable(res) {
+    const body = document.getElementById('ledgerBody');
+    if (!res) return;
+    lastLedgerRes = res;
+    renderGroupView();
+    renderPaymentsView();
+    let html = '';
+    
+    let runningBal = res.openingBalance || 0;
+    let periodDebit = 0;
+    let periodCredit = 0;
+
+    // Opening Balance Row
+    html += `
+      <tr class="table-secondary">
+        <td colspan="2" class="fw-bold">OPENING BALANCE (B/F)</td>
+        <td></td><td></td><td></td><td></td>
+        <td class="text-end fw-bold">${runningBal.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+      </tr>`;
+
+    // Transaction Rows
+    if (res.transactions) {
+      res.transactions.forEach(t => {
+        runningBal += (t.debit - t.credit);
+        periodDebit += t.debit;
+        periodCredit += t.credit;
+
+        html += `
+          <tr>
+            <td>${t.name}</td>
+            <td>${t.date}</td> <!-- JUST USE t.date directly, it is already dd/mm/yyyy -->
+            <td><span class="badge ${t.type === 'Transporter' ? 'bg-info text-dark' : 'bg-secondary'}">${t.type}</span></td>
+            <td class="small">${t.desc}</td>
+            <td class="text-end text-danger">${t.debit > 0 ? t.debit.toLocaleString('en-IN', {minimumFractionDigits: 2}) : ''}</td>
+            <td class="text-end text-success">${t.credit > 0 ? t.credit.toLocaleString('en-IN', {minimumFractionDigits: 2}) : ''}</td>
+            <td class="text-end fw-bold">${runningBal.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+          </tr>`;
+      });
+    }
+
+    body.innerHTML = html;
+    
+    // Update Cards
+    document.getElementById('sumOpening').innerText = (res.openingBalance || 0).toLocaleString('en-IN', {minimumFractionDigits: 2});
+    document.getElementById('sumPeriod').innerText = (periodDebit - periodCredit).toLocaleString('en-IN', {minimumFractionDigits: 2});
+    document.getElementById('sumTotal').innerText = runningBal.toLocaleString('en-IN', {minimumFractionDigits: 2});
+  }
+
+  // ===== PARTY-WISE LEDGER =====
+  let lastLedgerRes = null;
+  let ledgerView = 'detail';
+  let groupSort = { key: 'name', dir: 1 };
+  let groupOpen = {};
+  const inr = n => (n || 0).toLocaleString('en-IN', {minimumFractionDigits: 2});
+  const jsq = v => String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  function setLedgerView(v) {
+    ledgerView = v;
+    document.getElementById('ledgerGroupView').style.display = v === 'group' ? 'block' : 'none';
+    document.getElementById('ledgerPayView').style.display = v === 'pay' ? 'block' : 'none';
+    document.getElementById('ledgerDetailTable').style.display = v === 'detail' ? '' : 'none';
+    document.getElementById('ledgerSummaryCards').style.display = v === 'pay' ? 'none' : '';
+    [['detail', 'viewDetailBtn'], ['group', 'viewGroupBtn'], ['pay', 'viewPayBtn']].forEach(function(p) {
+      document.getElementById(p[1]).className = 'btn ' + (v === p[0] ? 'btn-light active' : 'btn-outline-light');
+    });
+    renderGroupView();
+    renderPaymentsView();
+  }
+
+  // ===== PAYMENTS VIEW (date-wise + mode-wise) =====
+  function renderPaymentsView() {
+    if (ledgerView !== 'pay' || !lastLedgerRes) return;
+    const pays = (lastLedgerRes.transactions || []).filter(t => t.src === 'pay');
+
+    // Mode filter (built from the payments in this period, keeps the current choice)
+    const sel = document.getElementById('payModeFilter');
+    const keep = sel.value;
+    const modes = [...new Set(pays.map(t => t.mode || 'N/A'))].sort();
+    sel.innerHTML = '<option value="">All Modes</option>' + modes.map(m => `<option value="${m}">${m}</option>`).join('');
+    if (modes.includes(keep)) sel.value = keep;
+
+    const typeSel = document.getElementById('payTypeFilter').value;
+    const list = pays
+      .filter(t => !typeSel || t.type === typeSel)
+      .filter(t => !sel.value || (t.mode || 'N/A') === sel.value)
+      .sort((a, b) => (b.isoDate || '').localeCompare(a.isoDate || ''));   // latest date first
+
+    // Summary: total + one card per mode
+    const byMode = {};
+    let total = 0;
+    list.forEach(t => { const m = t.mode || 'N/A'; byMode[m] = (byMode[m] || 0) + (t.amount || 0); total += (t.amount || 0); });
+    document.getElementById('paySummary').innerHTML =
+      `<div class="col-md-3"><div class="border rounded p-2 bg-success text-white">
+         <small class="fw-bold">TOTAL PAID</small><h4 class="mb-0">${inr(total)}</h4><small>${list.length} payment(s)</small>
+       </div></div>` +
+      Object.keys(byMode).sort().map(m =>
+        `<div class="col-md-3"><div class="border rounded p-2 bg-light">
+           <small class="text-muted fw-bold text-uppercase">${m}</small><h5 class="mb-0">${inr(byMode[m])}</h5>
+         </div></div>`).join('');
+
+    // Table grouped by date, with each day's total
+    const days = [];
+    const dayMap = {};
+    list.forEach(t => {
+      if (!dayMap[t.date]) { dayMap[t.date] = { date: t.date, total: 0, rows: [] }; days.push(dayMap[t.date]); }
+      dayMap[t.date].total += (t.amount || 0);
+      dayMap[t.date].rows.push(t);
+    });
+
+    let html = '';
+    days.forEach(d => {
+      html += `<tr class="table-secondary">
+        <td colspan="7" class="fw-bold">📅 ${d.date} <span class="text-muted small fw-normal">(${d.rows.length} payment${d.rows.length > 1 ? 's' : ''})</span></td>
+        <td class="text-end fw-bold">${inr(d.total)}</td><td></td></tr>`;
+      d.rows.forEach(t => {
+        const tripRef = [t.tripId, t.refNo].filter(Boolean).join(' / ') || '-';
+        html += `<tr class="small">
+          <td>${t.date}</td>
+          <td>${t.name}</td>
+          <td><span class="badge ${t.type === 'Transporter' ? 'bg-info text-dark' : 'bg-secondary'}">${t.type}</span></td>
+          <td>${tripRef}</td>
+          <td><span class="badge bg-success">${t.mode || 'N/A'}</span></td>
+          <td>${t.txId || '-'}</td>
+          <td>${t.remarks || '-'}</td>
+          <td class="text-end fw-bold text-success">${inr(t.amount)}</td>
+          <td class="text-end"><button class="btn btn-sm btn-warning py-0" onclick="openPaymentEdit(${t.ledgerRow})">Edit</button></td>
+        </tr>`;
+      });
+    });
+    document.getElementById('payBody').innerHTML = html ||
+      '<tr><td colspan="9" class="text-center text-muted">No payments found for this period</td></tr>';
+  }
+
+  function sortGroups(key) {
+    groupSort = { key: key, dir: groupSort.key === key ? -groupSort.dir : 1 };
+    renderGroupView();
+  }
+
+  function buildGroups() {
+    const map = {};
+    const res = lastLedgerRes;
+    const get = (type, name) => {
+      const k = type + '|' + name;
+      return map[k] || (map[k] = { k: k, name: name, type: type, opening: (res.openingByParty || {})[k] || 0, debit: 0, credit: 0, tx: [] });
+    };
+    Object.keys(res.openingByParty || {}).forEach(k => {
+      const i = k.indexOf('|');
+      get(k.slice(0, i), k.slice(i + 1));
+    });
+    (res.transactions || []).forEach(t => {
+      const g = get(t.type, t.name);
+      g.debit += t.debit; g.credit += t.credit; g.tx.push(t);
+    });
+    return Object.values(map).map(g => { g.outstanding = g.opening + g.debit - g.credit; return g; });
+  }
+
+  function renderGroupView() {
+    if (ledgerView !== 'group' || !lastLedgerRes) return;
+    const cols = [['name','Party Name'],['type','Type'],['opening','Opening'],['debit','Debit (Due)'],['credit','Credit (Paid)'],['outstanding','Outstanding']];
+    document.getElementById('groupHead').innerHTML = '<tr>' + cols.map(c => {
+      const arrow = groupSort.key === c[0] ? (groupSort.dir === 1 ? ' ▲' : ' ▼') : '';
+      const right = (c[0] === 'name' || c[0] === 'type') ? '' : 'text-end';
+      return `<th class="${right}" style="cursor:pointer" onclick="sortGroups('${c[0]}')">${c[1]}${arrow}</th>`;
+    }).join('') + '<th></th></tr>';
+
+    const groups = buildGroups();
+    const { key, dir } = groupSort;
+    groups.sort((a, b) => {
+      const x = a[key], y = b[key];
+      return (typeof x === 'string' ? x.localeCompare(y, undefined, {sensitivity: 'base'}) : x - y) * dir;
+    });
+
+    let html = '';
+    groups.forEach((g, gi) => {
+      const open = !!groupOpen[g.k];
+      html += `<tr class="table-light fw-bold" style="cursor:pointer" onclick="toggleGroup(${gi})">
+        <td>${open ? '▼' : '▶'} ${g.name}</td>
+        <td><span class="badge ${g.type === 'Transporter' ? 'bg-info text-dark' : 'bg-secondary'}">${g.type}</span></td>
+        <td class="text-end">${inr(g.opening)}</td>
+        <td class="text-end text-danger">${inr(g.debit)}</td>
+        <td class="text-end text-success">${inr(g.credit)}</td>
+        <td class="text-end">${inr(g.outstanding)}</td>
+        <td class="text-end" onclick="event.stopPropagation()"><button class="btn btn-sm btn-outline-warning py-0" onclick="quickPayFromSummary('${jsq(g.name)}','${g.type}')">Pay</button></td>
+      </tr>`;
+      if (open) {
+        let bal = g.opening;
+        html += `<tr><td colspan="7" class="p-0"><table class="table table-sm mb-0">
+          <thead><tr class="small text-muted"><th>Date</th><th>Description</th><th class="text-end">Debit</th><th class="text-end">Credit</th><th class="text-end">Balance</th><th></th></tr></thead><tbody>
+          <tr class="table-secondary small"><td colspan="4">Opening</td><td class="text-end">${inr(bal)}</td><td></td></tr>`;
+        g.tx.forEach(t => {
+          bal += t.debit - t.credit;
+          const act = t.src === 'pay'
+            ? `<button class="btn btn-sm btn-warning py-0" onclick="openPaymentEdit(${t.ledgerRow})">Edit</button>`
+            : `<button class="btn btn-sm btn-warning py-0" onclick="editTripById('${jsq(t.tripId)}')">Edit</button>`;
+          html += `<tr class="small"><td>${t.date}</td><td>${t.desc}</td>
+            <td class="text-end text-danger">${t.debit > 0 ? inr(t.debit) : ''}</td>
+            <td class="text-end text-success">${t.credit > 0 ? inr(t.credit) : ''}</td>
+            <td class="text-end">${inr(bal)}</td><td class="text-end">${act}</td></tr>`;
+        });
+        html += '</tbody></table></td></tr>';
+      }
+    });
+    document.getElementById('groupBody').innerHTML = html || '<tr><td colspan="7" class="text-center">No data for this period</td></tr>';
+    window._groupKeys = groups.map(g => g.k);
+  }
+
+  function toggleGroup(i) {
+    const k = window._groupKeys[i];
+    groupOpen[k] = !groupOpen[k];
+    renderGroupView();
+  }
+
+  function editTripById(tripId) {
+    const idx = fullData.findIndex(r => String(r[0]) === String(tripId));
+    if (idx < 0) return Toast.fire({ icon: 'error', title: 'Trip not found (may be archived)' });
+    editRow(idx);
+  }
+
+  function openPaymentEdit(row) {
+    const t = lastLedgerRes.transactions.find(x => x.src === 'pay' && x.ledgerRow === row);
+    if (!t) return;
+    const modeSel = document.getElementById('epMode');
+    modeSel.innerHTML = document.getElementById('vouchMode').innerHTML;
+    if (t.mode && ![...modeSel.options].some(o => o.value === t.mode)) modeSel.add(new Option(t.mode, t.mode));
+    document.getElementById('epRow').value = row;
+    document.getElementById('epName').innerText = t.name + ' (' + t.type + ')';
+    document.getElementById('epDate').value = t.isoDate;
+    document.getElementById('epAmount').value = t.amount;
+    modeSel.value = t.mode;
+    document.getElementById('epTxId').value = t.txId;
+    document.getElementById('epRemarks').value = t.remarks;
+    new bootstrap.Modal(document.getElementById('editPaymentModal')).show();
+  }
+
+  function savePaymentEdit() {
+    const amount = parseFloat(document.getElementById('epAmount').value);
+    if (isNaN(amount) || amount <= 0) return Toast.fire({ icon: 'warning', title: 'Enter a valid amount' });
+    const p = {
+      date: document.getElementById('epDate').value,
+      amount: amount,
+      mode: document.getElementById('epMode').value,
+      txId: document.getElementById('epTxId').value,
+      remarks: document.getElementById('epRemarks').value
+    };
+    showLoader(true);
+    google.script.run
+      .withSuccessHandler(function() {
+        showLoader(false);
+        bootstrap.Modal.getInstance(document.getElementById('editPaymentModal')).hide();
+        refreshData();
+        fetchLedger(true);
+        Toast.fire({ icon: 'success', title: 'Payment updated' });
+      })
+      .withFailureHandler(function(err) {
+        showLoader(false);
+        Toast.fire({ icon: 'error', title: 'Failed: ' + err.message });
+      })
+      .updatePayment(parseInt(document.getElementById('epRow').value, 10), p);
+  }
+
+  // Helper to open the Voucher Modal directly from this summary
+  function quickPayFromSummary(name, type) {
+    openVoucherModal();
+    document.getElementById('vouchType').value = type;
+    document.getElementById('vouchName').value = name;
+    fetchVoucherBalance(); // Trigger balance fetch
+  }
+
+  let activeEntityForPayment = ""; // Add this global variable at the top of <script>
+
+  function initiatePaymentFromLedger(tripId, forceCategory, entityName) {
+      activeTripIdForPayment = tripId;
+      activeEntityForPayment = entityName; // Store the specific contractor/transporter
+      
+      document.getElementById('payCategory').value = forceCategory;
+      const label = document.getElementById('payCategoryLabel');
+      label.innerText = forceCategory === "Freight" ? "TRANSPORT FREIGHT" : "HAMALLI (LABOR)";
+      
+      refreshBalance();
+  }
+
+
+  function showLoader(show) {
+    document.getElementById('loader').style.display = show ? 'flex' : 'none';
+  }
+
+  function refreshData() {
+    showLoader(true);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        showLoader(false);
+        
+        // SAFETY CHECK: Stop if server returned null or unexpected data
+        if (!res || !res.data) {
+          console.error("Server returned invalid data:", res);
+          Toast.fire({ icon: 'error', title: 'Data Load Failed', text: 'Server returned empty response.' });
+          return;
+        }
+
+        fullData = res.data;
+        globalPayments = res.payments || {};
+        globalTripTotals = res.tripTotals || {};
+        
+        renderTable(res.headers, res.data);
+      })
+      .withFailureHandler(function(err) {
+        showLoader(false);
+        Toast.fire({ icon: 'error', title: 'Server Error', text: err.message });
+      })
+      .getData(currentUser.email);
+  }
+
+  // Refreshes the lists in the modal and the search lists in the form
+  function loadDropdowns(callback) {
+    google.script.run.withSuccessHandler(function(res) {
+      if (!res) return;
+
+      const pTable = document.getElementById('partyListTable');
+      const vTable = document.getElementById('vendorListTable');
+      const cTable = document.getElementById('contractorListTable'); // New
+      
+      const pDatalist = document.getElementById('partyOptions');
+      const vDatalist = document.getElementById('vendorOptions');
+      const cDatalist = document.getElementById('contractorOptions');
+
+
+      // Store wages in a map: { "Contractor Name": wage }
+      globalContractorWages = {};
+      res.contractors.forEach(c => {
+        globalContractorWages[c.name] = parseFloat(c.wage) || 0;
+      });
+      
+      // Store names for validation
+      globalParties = (res.parties || []).map(p => p.name); 
+      globalVendors = res.vendors || [];
+      
+      pDatalist.innerHTML = (res.parties || []).map(p => `<option value="${p.name}">`).join('');
+      vDatalist.innerHTML = (res.vendors || []).map(v => `<option value="${v.name}">`).join('');
+      // Populate datalist
+      cDatalist.innerHTML = (res.contractors || []).map(c => `<option value="${c.name}">`).join('');
+
+      // Update the Manage Modal Tables
+      if (pTable) {
+        pTable.innerHTML = (res.parties.length > 0) 
+          ? res.parties.map(p => `<tr><td><input type="text" class="form-control form-control-sm" value="${p.name}" id="pName_${p.rowIdx}"></td><td class="text-center"><div class="btn-group btn-group-sm"><button class="btn btn-success" onclick="updateItem(${p.rowIdx}, 'party')">✓</button><button class="btn btn-danger" onclick="deleteItem(${p.rowIdx}, 'party')">✕</button></div></td></tr>`).join('')
+          : '<tr><td colspan="2" class="text-center">No Parties Found</td></tr>';
+      }
+
+      if (vTable) {
+        vTable.innerHTML = (res.vendors.length > 0)
+          ? res.vendors.map(v => `<tr><td><input type="text" class="form-control form-control-sm" value="${v.name}" id="vName_${v.rowIdx}"></td><td><input type="text" class="form-control form-control-sm" value="${v.phone}" id="vPhone_${v.rowIdx}"></td><td class="text-center"><div class="btn-group btn-group-sm"><button class="btn btn-success" onclick="updateItem(${v.rowIdx}, 'vendor')">✓</button><button class="btn btn-danger" onclick="deleteItem(${v.rowIdx}, 'vendor')">✕</button></div></td></tr>`).join('')
+          : '<tr><td colspan="3" class="text-center">No Vendors Found</td></tr>';
+      }
+
+      // Populate Contractor Table (New)
+      if (cTable) {
+        cTable.innerHTML = res.contractors.map(c => `
+          <tr>
+            <td><input type="text" class="form-control form-control-sm" value="${c.name}" id="cName_${c.rowIdx}"></td>
+            <td><input type="number" class="form-control form-control-sm" value="${c.wage}" id="cWage_${c.rowIdx}"></td>
+            <td class="text-center">
+              <div class="btn-group btn-group-sm">
+                <button class="btn btn-success" onclick="updateItem(${c.rowIdx}, 'contractor')">✓</button>
+                <button class="btn btn-danger" onclick="deleteItem(${c.rowIdx}, 'contractor')">✕</button>
+              </div>
+            </td>
+          </tr>`).join('');
+      }
+
+      const locTable = document.getElementById('locationListTable');
+      const locDatalist = document.getElementById('locationOptions'); // You can keep one datalist for both inputs
+
+      globalLocations = (res.locations || []).map(l => l.name);
+
+      // Update the datalist for both From and To inputs
+      locDatalist.innerHTML = (res.locations || []).map(l => `<option value="${l.name}">`).join('');
+
+      // Populate the Management Table
+      if (locTable) {
+      locTable.innerHTML = res.locations.map(l => `
+        <tr>
+          <td><input type="text" class="form-control form-control-sm" value="${l.name}" id="locName_${l.rowIdx}"></td>
+          <td class="text-center">
+            <div class="btn-group btn-group-sm">
+              <button class="btn btn-success" onclick="updateItem(${l.rowIdx}, 'location')">✓</button>
+              <button class="btn btn-danger" onclick="deleteItem(${l.rowIdx}, 'location')">✕</button>
+            </div>
+          </td>
+        </tr>`).join('');
+      }
+
+      const mTable = document.getElementById('modeListTable');
+
+      if (mTable && res.modes) {
+        mTable.innerHTML = res.modes.map(m => `
+          <tr>
+            <td><input type="text" class="form-control form-control-sm" value="${m.name}" id="modeName_${m.rowIdx}"></td>
+            <td class="text-center">
+              <div class="btn-group btn-group-sm">
+                <button class="btn btn-success" onclick="updateItem(${m.rowIdx}, 'mode')">✓</button>
+                <button class="btn btn-danger" onclick="deleteItem(${m.rowIdx}, 'mode')">✕</button>
+              </div>
+            </td>
+          </tr>`).join('');
+      }
+
+      if(callback) callback();
+    }).getDropdownData();
+  }
+
+  // Logic for inline update
+  function updateItem(rowIdx, type) {
+      let val1, val2;
+      if (type === 'party') {
+          val1 = document.getElementById(`pName_${rowIdx}`).value;
+          val2 = "";
+      } else if (type === 'vendor') {
+          val1 = document.getElementById(`vName_${rowIdx}`).value;
+          val2 = document.getElementById(`vPhone_${rowIdx}`).value;
+      } else if (type === 'contractor') {
+          val1 = document.getElementById(`cName_${rowIdx}`).value;
+          val2 = document.getElementById(`cWage_${rowIdx}`).value;
+      } else if (type === 'location') {
+          val1 = document.getElementById(`locName_${rowIdx}`).value;
+      } else if (type === 'mode') {
+          val1 = document.getElementById(`modeName_${rowIdx}`).value;
+      }
+      
+      showLoader(true);
+      google.script.run.withSuccessHandler(function() {
+        showLoader(false);
+        loadDropdowns();
+        Toast.fire({ icon: 'success', title: 'Update Successful' });
+      }).updateDropdownItem(rowIdx, type, val1, val2);
+  }
+
+  // Function in the Settings Modal to handle the delete button click
+  function deleteItem(rowIdx, type) { // Added 'type' parameter
+    Swal.fire({
+      title: 'Delete this item?',
+      text: "Cells will be shifted up in this column.",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      confirmButtonText: 'Yes, Delete'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        showLoader(true);
+        google.script.run.withSuccessHandler(function() {
+          showLoader(false);
+          loadDropdowns(); // Refresh lists
+          Toast.fire({ icon: 'success', title: 'Deleted and Shifted Up' });
+        }).deleteDropdownItem(rowIdx, type); // Passing row and type
+      }
+    });
+  }
+
+  // Logic for Adding Party via UI
+  /**
+   * Modified to track which input box clicked the "+"
+   */
+  function quickAddPartyModal(btn) {
+    // Store the input field that is right before the button
+    currentTargetInput = btn ? btn.previousElementSibling : null; 
+    new bootstrap.Modal(document.getElementById('quickAddPartyModal')).show();
+  }
+
+  /**
+   * Modified to fill the specific input box that was tracked
+   */
+  function processQuickParty() {
+    const nameInput = document.getElementById('quickPartyName');
+    const name = nameInput.value;
+    
+    if(!name) return Toast.fire({ icon: 'error', title: 'Please enter a name' });
+    
+    showLoader(true);
+    google.script.run.withSuccessHandler(function(res) {
+      showLoader(false);
+      if(res.startsWith("Error")) {
+        Toast.fire({ icon: 'warning', title: res });
+      } else {
+        loadDropdowns(function() {
+          // FIX: Instead of looking for id="partyName", use the tracked input
+          if (currentTargetInput) {
+            currentTargetInput.value = name;
+          }
+          
+          nameInput.value = ''; // Clear the modal input
+          bootstrap.Modal.getInstance(document.getElementById('quickAddPartyModal')).hide();
+          Toast.fire({ icon: 'success', title: 'Party Added & Selected' });
+        });
+      }
+    }).addDropdownItem('party', name, "");
+  }
+
+  // Update the processQuickVendor to use Toast too
+  function processQuickVendor() {
+    const name = document.getElementById('quickVendorName').value;
+    const phone = document.getElementById('quickVendorPhone').value;
+    if(!name) return Toast.fire({ icon: 'error', title: 'Please enter a name' });
+    
+    showLoader(true);
+    google.script.run.withSuccessHandler(function(res) {
+      showLoader(false);
+      if(res.startsWith("Error")) {
+        Toast.fire({ icon: 'warning', title: res });
+      } else {
+        loadDropdowns(function() {
+          document.getElementById('vendor').value = name;
+          document.getElementById('vendorN').value = phone;
+          bootstrap.Modal.getInstance(document.getElementById('quickAddVendorModal')).hide();
+          Toast.fire({ icon: 'success', title: 'Vendor Added Successfully' });
+        });
+      }
+    }).addDropdownItem('vendor', name, phone);
+  }
+
+  function renderTable(headers, data) {
+    tableHeaders = headers;
+    const head = document.getElementById('tableHead');
+    
+    // Define columns to hide
+    const hiddenColumns = ['VEHICLE NO.', 'PHONE', 'REMARK', 'ADDED BY'];
+    
+    // Calculate which indices are visible
+    visibleIndices = [];
+    headers.forEach((h, i) => {
+      if (!hiddenColumns.includes(h.toString().trim().toUpperCase())) {
+        visibleIndices.push(i);
+      }
+    });
+
+    // Render only visible Headers
+    head.innerHTML = visibleIndices.map(i => `
+      <th onclick="handleSort(${i})" style="cursor:pointer; white-space:nowrap;">
+        ${headers[i]} ${getSortIcon(i)}
+      </th>
+    `).join('') + '<th>Actions</th>';
+
+    populateFilterDropdowns();
+    applyFilters(); 
+  }
+
+  // Logic to populate the <datalists> based on unique values in fullData
+  function populateFilterDropdowns() {
+    const filterIndices = [2, 3, 4, 5, 7, 8, 11];
+    filterIndices.forEach(idx => {
+      const listElement = document.getElementById(`list_${idx}`);
+      if (listElement) {
+        // Get unique values from the column
+        const uniqueValues = [...new Set(fullData.map(row => row[idx]))]
+          .filter(String)
+          .sort();
+        
+        listElement.innerHTML = uniqueValues.map(v => `<option value="${v}">`).join('');
+      }
+    });
+  }
+
+  function handleColumnFilter(idx, val) {
+    if (val) columnFilters[idx] = val;
+    else delete columnFilters[idx];
+    applyFilters();
+  }
+
+  // Logic to filter the data
+  function applyFilters() {
+    const globalQuery = document.getElementById('globalSearch').value.toLowerCase();
+    
+    // 1. Filter the data
+    filteredData = fullData.filter(row => {
+      const matchesGlobal = row.some(cell => String(cell || '').toLowerCase().includes(globalQuery));
+      const matchesColumns = Object.keys(columnFilters).every(idx => {
+        const query = columnFilters[idx].toLowerCase();
+        return String(row[idx] || '').toLowerCase().includes(query);
+      });
+      const typeSel = document.getElementById('tripTypeFilter').value;
+      let matchesType = true;
+      if (typeSel === 'Transporter') matchesType = (parseFloat(row[10]) || 0) > 0;   // Freight Amount
+      if (typeSel === 'Contractor') matchesType = (parseFloat(row[12]) || 0) > 0;    // Hamalli
+      return matchesGlobal && matchesColumns && matchesType;
+    });
+
+    // 2. Sort the filtered data
+    if (currentSort.colIdx !== null) {
+      filteredData.sort((a, b) => {
+        let valA = a[currentSort.colIdx];
+        let valB = b[currentSort.colIdx];
+        if (!isNaN(valA) && !isNaN(valB)) return currentSort.asc ? valA - valB : valB - valA;
+        return currentSort.asc ? String(valA).localeCompare(String(valB)) : String(valB).localeCompare(String(valA));
+      });
+    }
+
+    // 3. Reset to first page whenever filter/sort changes
+    currentPage = 1;
+    paginateAndDisplay();
+  }
+
+  function paginateAndDisplay() {
+    const totalRows = filteredData.length;
+    const totalPages = Math.ceil(totalRows / rowsPerPage);
+    
+    const body = document.getElementById('tableBody');
+    const info = document.getElementById('paginationInfo');
+    const btnContainer = document.getElementById('paginationButtons');
+
+    if (totalRows === 0) {
+      body.innerHTML = '<tr><td colspan="100%" class="text-center p-4 text-muted">No data found matching your filters.</td></tr>';
+      btnContainer.innerHTML = '';
+      info.innerText = 'Showing 0 to 0 of 0 entries';
+      return;
+    }
+
+    // Ensure current page is within bounds
+    if (currentPage > totalPages) currentPage = totalPages || 1;
+
+    const startIdx = (currentPage - 1) * rowsPerPage;
+    const endIdx = startIdx + parseInt(rowsPerPage);
+    const pagedData = filteredData.slice(startIdx, endIdx);
+
+    updateTableDisplay(pagedData);
+    renderPagination(totalRows, totalPages, startIdx, endIdx);
+  }
+
+  function renderPagination(totalRows, totalPages, start, end) {
+    const btnContainer = document.getElementById('paginationButtons');
+    const info = document.getElementById('paginationInfo');
+    
+    info.innerText = `Showing ${start + 1} to ${Math.min(end, totalRows)} of ${totalRows} entries`;
+
+    let html = '';
+    // Previous Button
+    html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+              <a class="page-link" href="#" onclick="changePage(${currentPage - 1})">Previous</a>
+            </li>`;
+
+    // Page Numbers (Show max 5 pages around current)
+    for (let i = 1; i <= totalPages; i++) {
+      if (i === 1 || i === totalPages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+        html += `<li class="page-item ${currentPage === i ? 'active' : ''}">
+                  <a class="page-link" href="#" onclick="changePage(${i})">${i}</a>
+                </li>`;
+      } else if (i === currentPage - 2 || i === currentPage + 2) {
+        html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+      }
+    }
+
+    // Next Button
+    html += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+              <a class="page-link" href="#" onclick="changePage(${currentPage + 1})">Next</a>
+            </li>`;
+
+    btnContainer.innerHTML = html;
+  }
+
+  function changePage(page) {
+    event.preventDefault();
+    currentPage = page;
+    paginateAndDisplay();
+  }
+
+  function changePageSize(size) {
+    rowsPerPage = parseInt(size);
+    currentPage = 1;
+    paginateAndDisplay();
+  }
+
+  /**
+   * Renders the table with Rowspan for Trip Groups
+   * Modified to only show columns defined in visibleIndices
+   */
+  function updateTableDisplay(pagedData) {
+    const body = document.getElementById('tableBody');
+    let html = '';
+
+    for (let i = 0; i < pagedData.length; i++) {
+      const row = pagedData[i];
+      const tripId = row[0]; // Trip ID column
+      const originalIndex = fullData.findIndex(r => r[0] === row[0]);
+
+      html += '<tr>';
+      
+      // 1. Render ONLY visible data columns
+      visibleIndices.forEach(idx => {
+        let cellData = row[idx];
+        // Index 10 is Freight Amount, Index 12 is Hamalli
+        if ((idx === 10 || idx === 12) && (cellData === "" || cellData === null)) {
+          cellData = 0;
+        }
+        // Ensure 0 is printed as '0', others use fallback to empty string
+        html += `<td>${cellData === 0 ? '0' : (cellData || '')}</td>`;
+      });
+
+      // 2. --- GROUPED ACTION COLUMNS ---
+      let isFirstInTrip = true;
+      let tripCount = 1;
+
+      if (tripId) {
+        if (i > 0 && pagedData[i - 1][0] === tripId) isFirstInTrip = false;
+        else {
+          for (let j = i + 1; j < pagedData.length; j++) {
+            if (pagedData[j][0] === tripId) tripCount++;
+            else break;
+          }
+        }
+      }
+
+      if (isFirstInTrip) {
+        const deleteBtn = (currentUser && currentUser.role === 'Admin') 
+            ? `<button class="btn btn-sm btn-danger" onclick="deleteRow(${originalIndex})">Del</button>` 
+            : '';
+
+        html += `
+            <td ${tripId ? `rowspan="${tripCount}"` : ''} class="align-middle text-center bg-light">
+              <div class="btn-group">
+                <button class="btn btn-sm btn-outline-info" onclick="viewRow(${originalIndex})">View</button>
+                <button class="btn btn-sm btn-warning" onclick="editRow(${originalIndex})">Edit</button>
+                ${deleteBtn}
+              </div>
+            </td>`;
+      }
+      html += '</tr>';
+    }
+    body.innerHTML = html;
+  }
+
+  function viewRow(index) {
+    const row = fullData[index];
+    const tripId = row[0];
+    
+    showLoader(true);
+    google.script.run.withSuccessHandler(function(res) {
+      showLoader(false);
+      
+      // 1. Set Modal to "View Mode"
+      const modalEl = document.getElementById('entryModal');
+      const modalTitle = document.getElementById('modalTitle');
+      const saveBtn = modalEl.querySelector('button[type="submit"]');
+      const addRowBtn = modalEl.querySelector('button[onclick="addBatchRow()"]');
+
+      modalTitle.innerText = "🔍 Viewing Trip: " + tripId;
+      modalTitle.classList.add('text-info');
+      saveBtn.style.display = 'none';      // Hide Save
+      addRowBtn.style.display = 'none';    // Hide Add Party Row
+
+      // 2. Load Data into fields (Reuse your existing edit logic)
+      fillModalFields(res); 
+
+      // 3. Disable all inputs so user can't type
+      const allInputs = modalEl.querySelectorAll('input, textarea, select');
+      allInputs.forEach(input => {
+          input.disabled = true;
+          input.classList.add('view-mode-input'); // Apply the new CSS class
+          input.style.backgroundColor = "#ffffff"; 
+      });
+
+      // 4. Hide all the "+" quick add buttons
+      modalEl.querySelectorAll('.btn-outline-secondary').forEach(b => b.style.visibility = 'hidden');
+
+      new bootstrap.Modal(modalEl).show();
+
+      // Reset modal when it's closed
+      modalEl.addEventListener('hidden.bs.modal', function () {
+          modalTitle.classList.remove('text-info');
+          saveBtn.style.display = 'block';
+          addRowBtn.style.display = 'block';
+          allInputs.forEach(input => {
+              input.disabled = false;
+              input.classList.remove('view-mode-input');
+              input.style.backgroundColor = "";
+          });
+          modalEl.querySelectorAll('.btn-outline-secondary').forEach(b => b.style.visibility = 'visible');
+      }, { once: true });
+
+    }).getTripData(tripId);
+  }
+
+  // Helper to fill fields (Moved out of editRow so it can be shared)
+  function fillModalFields(res) {
+      const firstRow = res.rows[0];
+      document.getElementById('editTripId').value = firstRow[0];
+      document.getElementById('common_date').value = firstRow[1];
+      document.getElementById('common_vendor').value = firstRow[7];
+      document.getElementById('common_vehicleNo').value = firstRow[8];
+      document.getElementById('common_vendorN').value = firstRow[9];
+      document.getElementById('common_from').value = firstRow[4];
+      document.getElementById('common_freight').value = firstRow[10];
+      document.getElementById('common_remark').value = firstRow[13];
+
+      const container = document.getElementById('itemsContainer');
+      while (container.children.length > 1) container.removeChild(container.lastChild);
+
+      res.rows.forEach((r, i) => {
+        if (i > 0) addBatchRow();
+        const targetRow = container.querySelectorAll('.item-row')[i];
+        targetRow.querySelector('.p-name-input').value = r[3];
+        targetRow.querySelector('.ref-input').value = r[2];
+        targetRow.querySelector('.carton-input').value = r[6];
+        targetRow.querySelector('.to-input').value = r[5];
+        targetRow.querySelector('.contractor-input').value = r[11];
+        targetRow.querySelector('.hamalli-input').value = r[12];
+      });
+  }
+
+  function handleSort(idx) {
+    if (currentSort.colIdx === idx) currentSort.asc = !currentSort.asc;
+    else { currentSort.colIdx = idx; currentSort.asc = true; }
+    renderTable(tableHeaders, fullData); // Re-draw headers for icons
+    applyFilters();
+  }
+
+  function getSortIcon(idx) {
+    if (currentSort.colIdx !== idx) return '<span style="opacity: 0.3">↕</span>';
+    return currentSort.asc ? '🔼' : '🔽';
+  }
+
+ // MODIFIED: Open Modal for New Trip
+  function openModal() {
+    const modal = document.getElementById('entryModal');
+    modal.querySelector('button[type="submit"]').style.display = 'block';
+    const inputs = modal.querySelectorAll('input, textarea, select, button');
+    inputs.forEach(el => el.disabled = false);
+
+    document.getElementById('entryForm').reset();
+    document.getElementById('editTripId').value = ''; // Clear trip ID
+    document.getElementById('modalTitle').innerText = 'Add New Trip';
+
+    // Set Default values for new trip
+    document.getElementById('common_freight').value = 0;
+    
+    // Reset itemsContainer to 1 row
+    const container = document.getElementById('itemsContainer');
+    while (container.children.length > 1) container.removeChild(container.lastChild);
+
+    // Set default Hamalli for the first row
+    container.querySelector('.hamalli-input').value = 0;
+    
+    new bootstrap.Modal(modal).show();
+  }
+
+  function quickAddVendorModal() {
+    new bootstrap.Modal(document.getElementById('quickAddVendorModal')).show();
+  }
+
+  // MODIFIED: Edit Whole Trip
+  /**
+   * FIXED Edit Row Logic
+   */
+  function editRow(index) {
+    const row = fullData[index];
+    const tripId = row[0];
+    
+    if (!tripId) return Toast.fire({ icon: 'error', title: 'This entry has no Trip ID' });
+
+    showLoader(true);
+    google.script.run.withSuccessHandler(function(res) {
+      showLoader(false);
+      
+      // SAFETY CHECK: Stop if res is null
+      if (!res || !res.rows || res.rows.length === 0) {
+        return Toast.fire({ icon: 'error', title: 'Could not fetch Trip data' });
+      }
+
+      document.getElementById('modalTitle').innerText = 'Editing Trip: ' + tripId;
+      document.getElementById('editTripId').value = tripId;
+      
+      const firstRow = res.rows[0];
+      document.getElementById('common_date').value = firstRow[1];
+      document.getElementById('common_vendor').value = firstRow[7];
+      document.getElementById('common_vehicleNo').value = firstRow[8];
+      document.getElementById('common_vendorN').value = firstRow[9];
+      document.getElementById('common_from').value = res.rows[0][4]; // index 4 is the FROM column
+      document.getElementById('common_freight').value = firstRow[10];
+      document.getElementById('common_remark').value = firstRow[13]; // Restored Remark
+
+      const container = document.getElementById('itemsContainer');
+      // Keep only the first row template
+      while (container.children.length > 1) container.removeChild(container.lastChild);
+
+      res.rows.forEach((r, i) => {
+        if (i > 0) addBatchRow(); // Add new row for others
+        const targetRow = container.querySelectorAll('.item-row')[i];
+        targetRow.querySelector('.p-name-input').value = r[3];
+        targetRow.querySelector('.ref-input').value = r[2];
+        targetRow.querySelector('.carton-input').value = r[6];
+        targetRow.querySelector('.to-input').value = r[5];
+        targetRow.querySelector('.contractor-input').value = r[11];
+        targetRow.querySelector('.hamalli-input').value = r[12];
+      });
+
+      new bootstrap.Modal(document.getElementById('entryModal')).show();
+    }).getTripData(tripId);
+  }
+
+  function formatDate(dateStr) {
+    if(!dateStr) return '';
+    try { return new Date(dateStr).toISOString().split('T')[0]; } catch(e) { return ''; }
+  }
+
+  /**
+   * Duplicates the Party-specific row within the modal
+   */
+  function addBatchRow() {
+    const container = document.getElementById('itemsContainer');
+    const rows = container.querySelectorAll('.item-row');
+    const firstRow = rows[0]; 
+    const newRow = firstRow.cloneNode(true);
+    
+    newRow.querySelectorAll('input').forEach(input => {
+      if (input.classList.contains('hamalli-input') || input.classList.contains('carton-input')) {
+        input.value = 0; 
+      } else {
+        input.value = ''; 
+      }
+      input.classList.remove('is-invalid');
+    });
+
+    newRow.querySelector('.btn-danger').disabled = false;
+    container.appendChild(newRow);
+  }
+
+  /**
+   * Removes a specific Party row from the trip
+   */
+  function removeBatchRow(btn) {
+    const container = document.getElementById('itemsContainer');
+    // Safety: Don't allow removing the last remaining row
+    if (container.querySelectorAll('.item-row').length > 1) {
+      btn.closest('.item-row').remove();
+    }
+  }
+
+  /**
+   * Validates and Saves the entire Batch (Trip) to the spreadsheet
+   */
+  document.getElementById('entryForm').onsubmit = function(e) {
+    e.preventDefault();
+
+    const tripId = document.getElementById('editTripId').value;
+
+    // 1. Collect Common Header Data
+    const commonData = {
+      date: document.getElementById('common_date').value,
+      vendor: document.getElementById('common_vendor').value,
+      from: document.getElementById('common_from').value,
+      vehicleNo: document.getElementById('common_vehicleNo').value,
+      vendorN: document.getElementById('common_vendorN').value,
+      freight: document.getElementById('common_freight').value,
+      remark: document.getElementById('common_remark').value,
+    };
+
+    // 2. Header Validations (Transporter & From Location)
+    const vendorField = document.getElementById('common_vendor');
+    const fromField = document.getElementById('common_from');
+    
+    const isVendorValid = globalVendors.some(v => v.name === commonData.vendor);
+    const isFromValid = globalLocations.includes(commonData.from);
+
+    // Validate Transporter
+    if (!isVendorValid) {
+      vendorField.classList.add('is-invalid');
+      return Toast.fire({ icon: 'error', title: 'Invalid Transporter', text: 'Please select a valid Transporter from the list.' });
+    } else {
+      vendorField.classList.remove('is-invalid');
+    }
+
+    // Validate From Location
+    if (!isFromValid) {
+      fromField.classList.add('is-invalid');
+      return Toast.fire({ icon: 'error', title: 'Invalid Origin', text: 'Please select a valid "From" location from the list.' });
+    } else {
+      fromField.classList.remove('is-invalid');
+    }
+
+    // 3. Collect and Validate Each Party Row (Party, To Location, Contractor)
+    const batchArray = [];
+    const rows = document.querySelectorAll('.item-row');
+    let allValid = true;
+
+    rows.forEach((row) => {
+      const pInput = row.querySelector('.p-name-input');
+      const toInput = row.querySelector('.to-input');
+      const cInput = row.querySelector('.contractor-input');
+      
+      const pName = pInput.value;
+      const toLoc = toInput.value;
+      const cName = cInput.value;
+
+      const isPartyValid = globalParties.includes(pName);
+      const isToValid = globalLocations.includes(toLoc);
+      const isContractorValid = globalContractorWages.hasOwnProperty(cName);
+
+      // Validate Party
+      if (!isPartyValid) {
+        allValid = false;
+        pInput.classList.add('is-invalid');
+      } else {
+        pInput.classList.remove('is-invalid');
+      }
+
+      // Validate To Location
+      if (!isToValid) {
+        allValid = false;
+        toInput.classList.add('is-invalid');
+      } else {
+        toInput.classList.remove('is-invalid');
+      }
+
+      // Validate Contractor
+      if (!isContractorValid) {
+        allValid = false;
+        cInput.classList.add('is-invalid');
+      } else {
+        cInput.classList.remove('is-invalid');
+      }
+
+      batchArray.push({
+        ...commonData,
+        partyName: pName,
+        refNo: row.querySelector('.ref-input').value,
+        carton: row.querySelector('.carton-input').value,
+        toLocation: toLoc,
+        contractor: cName,
+        hamalli: row.querySelector('.hamalli-input').value
+      });
+    });
+
+    if (!allValid) {
+      return Toast.fire({ 
+        icon: 'error', 
+        title: 'Invalid Entry', 
+        text: 'Please ensure all Party Names, Destinations, and Contractors are selected from the dropdown lists.' 
+      });
+    }
+
+    // 4. Send to Server
+    showLoader(true);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        showLoader(false);
+        
+        const modalInstance = bootstrap.Modal.getInstance(document.getElementById('entryModal'));
+        if (modalInstance) modalInstance.hide();
+
+        // RESET FORM
+        const container = document.getElementById('itemsContainer');
+        while (container.children.length > 1) {
+          container.removeChild(container.lastChild);
+        }
+        document.getElementById('entryForm').reset();
+
+        refreshData();
+        fetchLedger(true);
+        Toast.fire({ icon: 'success', title: res });
+      })
+      .withFailureHandler(function(err) {
+        showLoader(false);
+        Toast.fire({ icon: 'error', title: 'Failed to save trip: ' + err.message });
+      })
+      .saveEntry(batchArray, tripId, currentUser.email);
+  };
+
+  document.addEventListener('change', function(e) {
+    if (e.target && (e.target.id === 'common_from' || e.target.classList.contains('to-input'))) {
+      if (e.target.value && !globalLocations.includes(e.target.value)) {
+        e.target.classList.add('is-invalid');
+        Toast.fire({ icon: 'warning', title: 'Invalid Location', text: 'Please select from the list.' });
+      } else { 
+        e.target.classList.remove('is-invalid'); 
+      }
+    }
+
+  }, true);
+
+  // Add listener for Contractor field validation on blur
+  document.addEventListener('blur', function(e) {
+    if (e.target && e.target.classList.contains('contractor-input')) {
+      const val = e.target.value;
+      if (val && !globalContractorWages.hasOwnProperty(val)) {
+        e.target.classList.add('is-invalid');
+        Toast.fire({ 
+          icon: 'warning', 
+          title: 'Contractor not found', 
+          text: 'Please select from the dropdown list only.' 
+        });
+        e.target.value = ''; // Optional: Clear the field if invalid
+      } else {
+        e.target.classList.remove('is-invalid');
+      }
+    }
+  }, true);
+
+  /**
+   * Updates Phone and validates vendor selection
+   */
+  function updateVendorPhone() {
+    const input = document.getElementById('common_vendor');
+    const val = input.value;
+    const vendor = globalVendors.find(v => v.name.toLowerCase() === val.toLowerCase());
+    
+    if (vendor) {
+      document.getElementById('common_vendorN').value = vendor.phone;
+      input.classList.remove('is-invalid');
+    } else {
+      document.getElementById('common_vendorN').value = '';
+    }
+  }
+
+  // Ensure the vendor field clears if blurred with invalid data
+  // This replaces the old 'vendor' change listener
+  document.getElementById('common_vendor').addEventListener('blur', function() {
+    if (this.value && !globalVendors.some(v => v.name === this.value)) {
+      this.value = '';
+      document.getElementById('common_vendorN').value = '';
+      Toast.fire({ icon: 'warning', title: 'Selection cleared: Vendor not found' });
+    }
+  });
+
+  // MODIFIED: Delete Whole Trip
+  function deleteRow(index) {
+    const tripId = fullData[index][0];
+    Swal.fire({
+      title: 'Delete Entire Trip?',
+      text: "This will remove all entries associated with Trip ID: " + tripId,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, Delete All'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        showLoader(true);
+        google.script.run.withSuccessHandler(function() {
+          refreshData();
+          Toast.fire({ icon: 'success', title: 'Trip Deleted' });
+        }).deleteTripRows(tripId, currentUser.email);
+      }
+    });
+  }
+
+  function openSettings() {
+    new bootstrap.Modal(document.getElementById('settingsModal')).show();
+  }
+
+  function addDropdown(type) {
+      let val1, val2;
+      if (type === 'party') {
+          val1 = document.getElementById('newParty').value;
+          val2 = "";
+      } else if (type === 'vendor') {
+          val1 = document.getElementById('newVendor').value;
+          val2 = document.getElementById('newVendorPhone').value;
+      } else if (type === 'contractor') {
+          val1 = document.getElementById('newContractor').value;
+          val2 = document.getElementById('newContractorWage').value;
+      } else if (type === 'location') { // Fixed: Unified Location
+          val1 = document.getElementById('newLocation').value;
+      } else if (type === 'mode') {
+          val1 = document.getElementById('newMode').value;
+      }
+      
+      if(!val1) return Toast.fire({ icon: 'error', title: 'Enter a name' });
+
+      showLoader(true);
+      google.script.run.withSuccessHandler(function(res) {
+        showLoader(false);
+        if(res.startsWith("Error")) {
+          Toast.fire({ icon: 'warning', title: res });
+        } else {
+          // Clear inputs
+          if(type === 'party') document.getElementById('newParty').value = "";
+          else if(type === 'vendor') {
+              document.getElementById('newVendor').value = "";
+              document.getElementById('newVendorPhone').value = "";
+          } else if(type === 'contractor') {
+              document.getElementById('newContractor').value = "";
+              document.getElementById('newContractorWage').value = "";
+          } else if(type === 'location'){ // Fixed: Clearing the correct unified input
+            document.getElementById('newLocation').value = "";
+          } else if (type === 'mode') {
+            document.getElementById('newMode').value = "";
+          }
+
+          loadDropdowns(); 
+          Toast.fire({ icon: 'success', title: 'Added successfully' });
+        }
+      }).addDropdownItem(type, val1, val2);
+  }
+
+  /**
+   * Opens the payment modal and automatically detects the category (Freight or Hamalli)
+   */
+  function openPaymentModal(index) {
+    const row = fullData[index];
+    activeTripIdForPayment = row[0]; 
+    
+    if (!activeTripIdForPayment) {
+      return Toast.fire({ icon: 'warning', title: 'No Trip ID found' });
+    }
+
+    // 1. AUTO-DETECTION LOGIC
+    const totals = globalTripTotals[activeTripIdForPayment] || { freight: 0, hamalli: 0 };
+    const paid = globalPayments[activeTripIdForPayment] || { freight: 0, hamalli: 0 };
+    
+    const freightBalance = totals.freight - paid.freight;
+    const hamalliBalance = totals.hamalli - paid.hamalli;
+
+    let detectedCategory = "Freight"; // Default
+
+    // Logic: 
+    // If there is a Freight balance, pay Freight.
+    // If Freight is paid or 0, but Hamalli has a balance, pay Hamalli.
+    if (freightBalance > 0) {
+      detectedCategory = "Freight";
+    } else if (hamalliBalance > 0) {
+      detectedCategory = "Hamalli";
+    } else if (totals.hamalli > 0 && totals.freight === 0) {
+      // If only Hamalli was ever filled
+      detectedCategory = "Hamalli";
+    }
+
+    // 2. Set the UI Label and hidden input
+    document.getElementById('payCategory').value = detectedCategory;
+    const label = document.getElementById('payCategoryLabel');
+    label.innerText = detectedCategory === "Freight" ? "TRANSPORT FREIGHT" : "HAMALLI (LABOR)";
+    label.className = detectedCategory === "Freight" ? "badge bg-primary fs-6" : "badge bg-info text-dark fs-6";
+
+    // 3. Fetch full status from server to ensure accuracy
+    refreshBalance();
+  }
+
+  /**
+   * Simplified refreshBalance - uses the auto-detected category
+   */
+  function refreshBalance() {
+      const category = document.getElementById('payCategory').value;
+      showLoader(true);
+      google.script.run
+        .withSuccessHandler(function(res) {
+          showLoader(false);
+          document.getElementById('payTripId').innerText = res.tripId;
+          document.getElementById('payVendor').innerText = res.vendor;
+          document.getElementById('payRefNo').value = res.refNo;
+          document.getElementById('payTotal').value = res.totalAmount.toFixed(2);
+          document.getElementById('payBalance').value = res.balance.toFixed(2);
+          document.getElementById('payAmount').value = res.balance.toFixed(2);
+          
+          new bootstrap.Modal(document.getElementById('paymentModal')).show();
+        })
+        .getPaymentStatus(activeTripIdForPayment, category, activeEntityForPayment); // Added entity
+  }
+
+  // Payment Form Submission
+  document.getElementById('paymentForm').onsubmit = function(e) {
+    e.preventDefault();
+    
+    const amountPaying = parseFloat(document.getElementById('payAmount').value);
+    const currentBalance = parseFloat(document.getElementById('payBalance').value);
+    
+    const paymentObj = {
+      date: document.getElementById('payDate').value,
+      tripId: document.getElementById('payTripId').innerText,
+      refNo: document.getElementById('payRefNo').value,
+      vendor: document.getElementById('payVendor').innerText,
+      category: document.getElementById('payCategory').value, // FROM HIDDEN INPUT
+      total: document.getElementById('payTotal').value,
+      amountPaid: amountPaying,
+      newBalance: currentBalance - amountPaying,
+      mode: document.getElementById('payMode').value,
+      txId: document.getElementById('payTxId').value,
+      remarks: document.getElementById('payRemarks').value
+    };
+
+    showLoader(true);
+    google.script.run.withSuccessHandler(function(res) {
+      showLoader(false);
+      bootstrap.Modal.getInstance(document.getElementById('paymentModal')).hide();
+      refreshData(); // This refreshes the dashboard buttons to Green/Yellow/Blue
+      fetchLedger(); // <--- ADD THIS LINE: Updates the Ledger table instantly
+      Toast.fire({ icon: 'success', title: res });
+    }).savePayment(paymentObj);
+  };
+
+  function calculateHamalli(element) {
+      // Find the parent row of the input being changed
+      const row = element.closest('.item-row');
+      
+      const contractorName = row.querySelector('.contractor-input').value;
+      const cartonCount = parseFloat(row.querySelector('.carton-input').value) || 0;
+      const hamalliInput = row.querySelector('.hamalli-input');
+
+      // Check if we have a wage for this contractor
+      if (globalContractorWages.hasOwnProperty(contractorName)) {
+          const wagePerCarton = globalContractorWages[contractorName];
+          const totalHamalli = wagePerCarton * cartonCount;
+          
+          // Update the hamalli field
+          hamalliInput.value = totalHamalli.toFixed(2);
+      }
+  }
+
+  /**
+   * Toggles visibility between different app sections
+   * @param {string} sectionId - The ID of the section to show
+   */
+  function showSection(sectionId) {
+    const sections = ['dashboardSection', 'ledgerSection'];
+    
+    sections.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.style.display = (id === sectionId) ? 'block' : 'none';
+      }
+    });
+
+    // Update Navbar Active States
+    document.getElementById('nav-trips').classList.toggle('active', sectionId === 'dashboardSection');
+    document.getElementById('nav-ledger').classList.toggle('active', sectionId === 'ledgerSection');
+
+    // If switching to Ledger, refresh the dropdowns to ensure contractor names are there
+    if (sectionId === 'ledgerSection') {
+      updateLedgerDatalist(); 
+    }
+  }
+
+  function openVoucherModal() {
+    document.getElementById('vouchName').value = "";
+    document.getElementById('vouchPendingDisplay').innerText = "₹ 0.00";
+    document.getElementById('vouchAmount').value = "";
+    document.getElementById('vouchDate').value = new Date().toISOString().split('T')[0];
+    
+    updateVoucherDatalist();
+    new bootstrap.Modal(document.getElementById('voucherModal')).show();
+  }
+
+  function updateVoucherDatalist() {
+    const type = document.getElementById('vouchType').value;
+    const list = document.getElementById('vouchOptions');
+    let options = [];
+
+    if (type === 'Transporter') {
+      options = globalVendors.map(v => v.name);
+    } else {
+      options = Object.keys(globalContractorWages);
+    }
+    
+    list.innerHTML = options.map(name => `<option value="${name}">`).join('');
+  }
+
+  function fetchVoucherBalance() {
+    const type = document.getElementById('vouchType').value;
+    const name = document.getElementById('vouchName').value;
+    if (!name) return;
+
+    showLoader(true);
+    google.script.run.withSuccessHandler(function(res) {
+      showLoader(false);
+      document.getElementById('vouchPendingDisplay').innerText = "₹ " + res.balance.toLocaleString('en-IN', {minimumFractionDigits: 2});
+      document.getElementById('vouchAmount').value = res.balance > 0 ? res.balance : 0;
+    }).getGlobalPendingBalance(type, name);
+  }
+
+  function submitVoucher() {
+    const type = document.getElementById('vouchType').value;
+    const name = document.getElementById('vouchName').value;
+    const amount = parseFloat(document.getElementById('vouchAmount').value);
+    const date = document.getElementById('vouchDate').value;
+    
+    // NEW FIELDS
+    const refNo = document.getElementById('vouchRef').value || "LUMP-SUM";
+    const mode = document.getElementById('vouchMode').value;
+    const txId = document.getElementById('vouchTxId').value;
+    const remarks = document.getElementById('vouchRemarks').value;
+
+    if (!name || isNaN(amount) || amount <= 0) {
+      return Toast.fire({ icon: 'warning', title: 'Please enter valid name and amount' });
+    }
+
+    const paymentObj = {
+      date: date,
+      tripId: "VOUCHER", 
+      refNo: refNo,         // Saved to Column C
+      vendor: name,
+      category: (type === 'Transporter') ? "Freight" : "Hamalli",
+      total: amount,        // Saved to Column F
+      amountPaid: amount,   // Saved to Column G
+      newBalance: 0, 
+      mode: mode,           // Saved to Column I
+      txId: txId,           // Saved to Column J
+      remarks: remarks      // Saved to Column K
+    };
+
+    showLoader(true);
+    google.script.run.withSuccessHandler(function(res) {
+      showLoader(false);
+      bootstrap.Modal.getInstance(document.getElementById('voucherModal')).hide();
+      
+      // Clear inputs for next time
+      document.getElementById('vouchRef').value = "";
+      document.getElementById('vouchTxId').value = "";
+      document.getElementById('vouchRemarks').value = "";
+      
+      refreshData();
+      fetchLedger(); 
+      Toast.fire({ icon: 'success', title: 'Voucher Recorded Successfully' });
+    }).savePayment(paymentObj);
+  }
+
+
+  // Add this inside your script tag or in a 'DOMContentLoaded' block
+  document.addEventListener('input', function(e) {
+    if (e.target && e.target.classList.contains('ref-input')) {
+      
+      const refValue = e.target.value.trim();
+      const editTripId = document.getElementById('editTripId').value; // Get current trip ID if editing
+
+      // Check if this Ref No exists in fullData (Column index 2 is Ref No)
+      // We ignore matches that belong to the SAME Trip ID (if we are editing)
+      const isDuplicate = fullData.some(row => 
+        row[2].toString().toLowerCase() === refValue.toLowerCase() && 
+        row[0].toString() !== editTripId.toString()
+      );
+
+      if (isDuplicate && refValue !== "") {
+        e.target.classList.add('is-invalid');
+        // Create or show tooltip
+        if (!e.target.nextSibling || !e.target.nextSibling.classList?.contains('invalid-feedback')) {
+          const feedback = document.createElement('div');
+          feedback.className = 'invalid-feedback';
+          feedback.innerText = 'This Ref No is already in use!';
+          e.target.parentNode.appendChild(feedback);
+        }
+      } else {
+        e.target.classList.remove('is-invalid');
+        const feedback = e.target.parentNode.querySelector('.invalid-feedback');
+        if (feedback) feedback.remove();
+      }
+
+      validateRefNo(e.target);
+
+    }
+  });
+
+  // Also prevent form submission if any Ref No is invalid
+  document.getElementById('entryForm').addEventListener('submit', function(e) {
+    const invalidInputs = this.querySelectorAll('.is-invalid');
+    if (invalidInputs.length > 0) {
+      e.preventDefault();
+      e.stopPropagation();
+      Toast.fire({ icon: 'error', title: 'Try filling the details correctly!' });
+    }
+  });
+
+  function validateRefNo(inputElement) {
+    const refValue = inputElement.value.trim().toLowerCase();
+    const currentTripId = document.getElementById('editTripId').value;
+    const saveButton = document.querySelector('#entryForm button[type="submit"]');
+
+    if (refValue === "") {
+      inputElement.classList.remove('is-invalid');
+      return;
+    }
+
+    // Check against fullData (Local cache of the sheet)
+    // row[2] = Ref No, row[0] = Trip ID
+    const isDuplicate = fullData.some(row => 
+      row[2].toString().toLowerCase() === refValue && 
+      row[0].toString() !== currentTripId
+    );
+
+    if (isDuplicate) {
+      inputElement.classList.add('is-invalid');
+      saveButton.disabled = true; // Hard block the save button
+      
+      // Add tooltip if not exists
+      if (!inputElement.parentNode.querySelector('.invalid-tooltip-msg')) {
+          const msg = document.createElement('div');
+          msg.className = 'text-danger small invalid-tooltip-msg';
+          msg.innerText = '⚠️ Duplicate Ref No detected in another trip!';
+          inputElement.parentNode.appendChild(msg);
+      }
+    } else {
+      inputElement.classList.remove('is-invalid');
+      const msg = inputElement.parentNode.querySelector('.invalid-tooltip-msg');
+      if (msg) msg.remove();
+      
+      // Re-enable save button ONLY if no other ref inputs are invalid
+      const allInvalid = document.querySelectorAll('.ref-input.is-invalid');
+      if (allInvalid.length === 0) {
+          saveButton.disabled = false;
+      }
+    }
+  }
+
+
+
+
+
+  let fullArchiveData = [];
+
+  // Update your existing showSection function to include archive
+  function showSection(sectionId) {
+    const sections = ['dashboardSection', 'ledgerSection', 'archiveSection'];
+    sections.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = (id === sectionId) ? 'block' : 'none';
+    });
+
+    document.getElementById('nav-trips').classList.toggle('active', sectionId === 'dashboardSection');
+    document.getElementById('nav-ledger').classList.toggle('active', sectionId === 'ledgerSection');
+    document.getElementById('nav-archive').classList.toggle('active', sectionId === 'archiveSection');
+
+    if (sectionId === 'archiveSection') refreshArchive();
+  }
+
+  function refreshArchive() {
+    showLoader(true);
+    google.script.run
+      .withSuccessHandler(function(res) {
+        showLoader(false);
+        fullArchiveData = res.data;
+        renderArchiveTable(res.headers, res.data);
+      })
+      .getArchiveData(currentUser.email);
+  }
+
+  function renderArchiveTable(headers, data) {
+    const head = document.getElementById('archiveHead');
+    const body = document.getElementById('archiveBody');
+    
+    // Use the same visibleIndices logic you used for the main dashboard
+    // (Assuming visibleIndices is calculated during the main refresh)
+    head.innerHTML = `<tr>${visibleIndices.map(i => `<th>${headers[i]}</th>`).join('')}<th>Actions</th></tr>`;
+
+    applyArchiveFilter();
+  }
+
+  function applyArchiveFilter() {
+    const query = document.getElementById('archiveSearch').value.toLowerCase();
+    const body = document.getElementById('archiveBody');
+    
+    const typeSel = document.getElementById('archiveTypeFilter').value;
+    const filtered = fullArchiveData.filter(row => {
+      const matchesText = row.some(cell => String(cell).toLowerCase().includes(query));
+      let matchesType = true;
+      if (typeSel === 'Transporter') matchesType = (parseFloat(row[10]) || 0) > 0;
+      if (typeSel === 'Contractor') matchesType = (parseFloat(row[12]) || 0) > 0;
+      return matchesText && matchesType;
+    });
+
+    if (filtered.length === 0) {
+      body.innerHTML = '<tr><td colspan="100%" class="text-center p-3">No archived records found</td></tr>';
+      return;
+    }
+
+    body.innerHTML = filtered.map((row, idx) => {
+      // Generate cells only for visible indices
+      let cells = visibleIndices.map(i => {
+        let cellData = row[i];
+        // Index 10 is Freight Amount, Index 12 is Hamalli
+        if ((i === 10 || i === 12) && (cellData === "" || cellData === null)) {
+          cellData = 0;
+        }
+        return `<td>${cellData === 0 ? '0' : (cellData || '')}</td>`;
+      }).join('');
+      
+      // For Archive, we only show "View", no Edit or Delete
+      const tripId = row[0]; 
+      return `<tr>${cells}<td><button class="btn btn-sm btn-outline-info" onclick="viewArchiveTrip('${tripId}')">View</button></td></tr>`;
+    }).join('');
+  }
+
+  // Helper to view archived trip details
+  function viewArchiveTrip(tripId) {
+      showLoader(true);
+      google.script.run.withSuccessHandler(function(res) {
+          showLoader(false);
+          // Reuse your existing modal logic
+          const modalEl = document.getElementById('entryModal');
+          document.getElementById('modalTitle').innerText = "🔍 Archived Trip: " + tripId;
+          fillModalFields(res); 
+          
+          // Disable inputs for viewing
+          const allInputs = modalEl.querySelectorAll('input, textarea, select');
+          allInputs.forEach(input => { input.disabled = true; });
+          modalEl.querySelector('button[type="submit"]').style.display = 'none';
+          modalEl.querySelector('button[onclick="addBatchRow()"]').style.display = 'none';
+
+          new bootstrap.Modal(modalEl).show();
+      }).getTripData(tripId); 
+      // Note: getTripData needs to be able to search Archive too, 
+      // or you can create a specific getArchiveTripData function.
+  }
+
+  function loadPaymentModes() {
+    google.script.run.withSuccessHandler(function(modes) {
+      const payModeSelect = document.getElementById('payMode');
+      const vouchModeSelect = document.getElementById('vouchMode');
+      
+      const optionsHtml = modes.map(m => `<option value="${m}">${m}</option>`).join('');
+      
+      if (payModeSelect) payModeSelect.innerHTML = optionsHtml;
+      if (vouchModeSelect) vouchModeSelect.innerHTML = optionsHtml;
+    }).getPaymentModes();
+  }
+
+
+  // --- QUICK ADD LOCATION ---
+  function quickAddLocationModal(btn) {
+    currentTargetInput = btn ? btn.previousElementSibling : null;
+    new bootstrap.Modal(document.getElementById('quickAddLocationModal')).show();
+  }
+
+  function processQuickLocation() {
+    const name = document.getElementById('quickLocName').value;
+    if(!name) return Toast.fire({ icon: 'error', title: 'Enter location name' });
+
+    showLoader(true);
+    google.script.run.withSuccessHandler(function(res) {
+      showLoader(false);
+      if(res.startsWith("Error")) {
+        Toast.fire({ icon: 'warning', title: res });
+      } else {
+        loadDropdowns(function() {
+          if (currentTargetInput) currentTargetInput.value = name;
+          document.getElementById('quickLocName').value = '';
+          bootstrap.Modal.getInstance(document.getElementById('quickAddLocationModal')).hide();
+          Toast.fire({ icon: 'success', title: 'Location Added' });
+        });
+      }
+    }).addDropdownItem('location', name, "");
+  }
+
+  // --- QUICK ADD CONTRACTOR ---
+  function quickAddContractorModal(btn) {
+    currentTargetInput = btn ? btn.previousElementSibling : null;
+    new bootstrap.Modal(document.getElementById('quickAddContractorModal')).show();
+  }
+
+  function processQuickContractor() {
+    const name = document.getElementById('quickContName').value;
+    const wage = document.getElementById('quickContWage').value;
+    if(!name || !wage) return Toast.fire({ icon: 'error', title: 'Enter name and wage' });
+
+    showLoader(true);
+    google.script.run.withSuccessHandler(function(res) {
+      showLoader(false);
+      if(res.startsWith("Error")) {
+        Toast.fire({ icon: 'warning', title: res });
+      } else {
+        loadDropdowns(function() {
+          if (currentTargetInput) {
+            currentTargetInput.value = name;
+            // Trigger hamalli calculation for the new contractor
+            calculateHamalli(currentTargetInput);
+          }
+          document.getElementById('quickContName').value = '';
+          document.getElementById('quickContWage').value = '';
+          bootstrap.Modal.getInstance(document.getElementById('quickAddContractorModal')).hide();
+          Toast.fire({ icon: 'success', title: 'Contractor Added' });
+        });
+      }
+    }).addDropdownItem('contractor', name, wage);
+  }
+  </script>
+</body>
+
+</html>
