@@ -1,1 +1,32 @@
 /.clasp.json
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Build outputs
+dist/
+frontend/dist/
+backend/dist/
+*.tsbuildinfo
+
+# Logs & OS
+logs/
+*.log
+.DS_Store
+Thumbs.db
+
+# Local backups & dumps
+infrastructure/backups/*.dump
+infrastructure/backups/*.sql
+infrastructure/backups/*.sql.gz
+infrastructure/backups/*.sha256
+
+# Test coverage
+coverage/

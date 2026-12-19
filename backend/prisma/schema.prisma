@@ -1,0 +1,620 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------- ENUMS ----------
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  LOCKED
+}
+
+enum OverrideEffect {
+  ALLOW
+  DENY
+}
+
+enum MeasurementUnit {
+  CRATE
+  KG
+  CUSTOM
+}
+
+enum CalculationStrategy {
+  PER_CRATE
+  CRATE_WEIGHT_KG
+  CUSTOM_PENDING
+}
+
+enum TransactionStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+  REVERSED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+enum PaymentDirection {
+  OUTBOUND_TO_FARMER
+  INBOUND_FROM_VENDOR
+}
+
+enum PartyType {
+  FARMER
+  VENDOR
+}
+
+enum PaymentRecordStatus {
+  POSTED
+  REVERSED
+}
+
+enum InventoryMovementType {
+  PURCHASE_IN
+  SALE_OUT
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  PURCHASE_CANCEL_OUT
+  SALE_CANCEL_IN
+}
+
+// ---------- ORGANIZATION & IDENTITY ----------
+
+model Organization {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  timezone  String   @default("Asia/Kolkata")
+  currency  String   @default("INR")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  roles     Role[]
+  farmers   Farmer[]
+  vendors   Vendor[]
+  products  Product[]
+  purchases Purchase[]
+  sales     Sale[]
+  payments  Payment[]
+  modes     PaymentMode[]
+  settings           SystemSetting[]
+  auditLogs          AuditLog[]
+  inventoryMovements InventoryMovement[]
+
+  @@map("organizations")
+}
+
+model User {
+  id                  String     @id @default(cuid())
+  organizationId      String
+  email               String     @unique
+  fullName            String
+  phone               String?
+  passwordHash        String
+  status              UserStatus @default(ACTIVE)
+  failedLoginAttempts Int        @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  mfaEnabled          Boolean    @default(false)
+  mfaSecretEncrypted  String?
+  tokenVersion        Int        @default(1)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  organization        Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  userRoles           UserRole[]
+  permissionOverrides UserPermissionOverride[]
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  farmerProfile       Farmer?
+  vendorProfile       Vendor?
+  auditLogs           AuditLog[]               @relation("AuditActor")
+
+  createdPurchases  Purchase[] @relation("PurchaseCreatedBy")
+  updatedPurchases  Purchase[] @relation("PurchaseUpdatedBy")
+  approvedPurchases Purchase[] @relation("PurchaseApprovedBy")
+
+  createdSales  Sale[] @relation("SaleCreatedBy")
+  updatedSales  Sale[] @relation("SaleUpdatedBy")
+  approvedSales Sale[] @relation("SaleApprovedBy")
+
+  createdPayments    Payment[]             @relation("PaymentCreatedBy")
+  priceChanges       ProductPriceHistory[] @relation("PriceChangedBy")
+  inventoryMovements InventoryMovement[]   @relation("InventoryActor")
+
+  @@index([organizationId, status])
+  @@map("users")
+}
+
+model Role {
+  id             String   @id @default(cuid())
+  organizationId String
+  code           String
+  name           String
+  description    String?
+  isSystem       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@unique([organizationId, code])
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  module      String
+  description String
+  createdAt   DateTime @default(now())
+
+  rolePermissions     RolePermission[]
+  permissionOverrides UserPermissionOverride[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model UserPermissionOverride {
+  userId       String
+  permissionId String
+  effect       OverrideEffect
+  reason       String?
+  createdAt    DateTime       @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([userId, permissionId])
+  @@map("user_permission_overrides")
+}
+
+model Session {
+  id               String    @id @default(cuid())
+  userId           String
+  familyId         String
+  refreshTokenHash String    @unique
+  ipAddress        String?
+  userAgent        String?
+  expiresAt        DateTime
+  rotatedAt        DateTime?
+  revokedAt        DateTime?
+  revokeReason     String?
+  createdAt        DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt, expiresAt])
+  @@index([familyId])
+  @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
+}
+
+// ---------- MASTER PARTIES (FARMERS & VENDORS) ----------
+
+model Farmer {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String?  @unique
+  farmerCode     String   @unique
+  fullName       String
+  phone          String?
+  email          String?
+  village        String?
+  district       String?
+  state          String?
+  pincode        String?
+  address        String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  bankDetail   FarmerBankDetail?
+  purchases    Purchase[]
+
+  @@index([organizationId, isActive])
+  @@index([organizationId, fullName])
+  @@map("farmers")
+}
+
+// Separated table for stricter authorization (farmers.bank.view / farmers.bank.update).
+model FarmerBankDetail {
+  id                String   @id @default(cuid())
+  farmerId          String   @unique
+  accountHolderName String
+  bankName          String
+  accountNumberEnc  String
+  ifscCode          String
+  upiId             String?
+  updatedAt         DateTime @updatedAt
+
+  farmer Farmer @relation(fields: [farmerId], references: [id], onDelete: Cascade)
+
+  @@map("farmer_bank_details")
+}
+
+model Vendor {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String?  @unique
+  vendorCode     String   @unique
+  businessName   String
+  contactPerson  String?
+  phone          String?
+  email          String?
+  gstNumber      String?
+  address        String?
+  city           String?
+  state          String?
+  pincode        String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sales        Sale[]
+
+  @@index([organizationId, isActive])
+  @@index([organizationId, businessName])
+  @@map("vendors")
+}
+
+// ---------- CONFIGURABLE PRODUCTS ----------
+
+model Product {
+  id                  String              @id @default(cuid())
+  organizationId      String
+  code                String
+  name                String
+  category            String
+  measurementUnit     MeasurementUnit
+  calculationStrategy CalculationStrategy
+  defaultPurchaseRate Decimal             @db.Decimal(12, 2)
+  defaultSellingRate  Decimal             @db.Decimal(12, 2)
+  // Flexible rules config (e.g., future Bamboo dimensions/formulas without schema churn).
+  metadata            Json?
+  isActive            Boolean             @default(true)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  organization  Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  priceHistory       ProductPriceHistory[]
+  purchaseItems      PurchaseItem[]
+  saleItems          SaleItem[]
+  inventoryMovements InventoryMovement[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId, isActive])
+  @@map("products")
+}
+
+model ProductPriceHistory {
+  id           String   @id @default(cuid())
+  productId    String
+  purchaseRate Decimal  @db.Decimal(12, 2)
+  sellingRate  Decimal  @db.Decimal(12, 2)
+  effectiveAt  DateTime @default(now())
+  changedById  String?
+  reason       String?
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  changedBy User?   @relation("PriceChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([productId, effectiveAt(sort: Desc)])
+  @@map("product_price_history")
+}
+
+// ---------- PURCHASES (STRICTLY SEPARATE FROM SALES) ----------
+
+model Purchase {
+  id                String            @id @default(cuid())
+  organizationId    String
+  purchaseRef       String            @unique
+  farmerId          String
+  transactionDate   DateTime          @db.Date
+  subtotal          Decimal           @db.Decimal(14, 2)
+  discountAmount    Decimal           @default(0) @db.Decimal(14, 2)
+  additionalCharges Decimal           @default(0) @db.Decimal(14, 2)
+  deductions        Decimal           @default(0) @db.Decimal(14, 2)
+  netAmount         Decimal           @db.Decimal(14, 2)
+  paidAmount        Decimal           @default(0) @db.Decimal(14, 2)
+  balanceAmount     Decimal           @db.Decimal(14, 2)
+  paymentStatus     PaymentStatus     @default(UNPAID)
+  status            TransactionStatus @default(CONFIRMED)
+  remarks           String?
+  idempotencyKey    String?           @unique
+  createdById       String
+  updatedById       String?
+  approvedById      String?
+  approvedAt        DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  farmer       Farmer              @relation(fields: [farmerId], references: [id], onDelete: Restrict)
+  createdBy    User                @relation("PurchaseCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy    User?               @relation("PurchaseUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  approvedBy   User?               @relation("PurchaseApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  items        PurchaseItem[]
+  allocations  PaymentAllocation[]
+
+  @@index([organizationId, transactionDate(sort: Desc)])
+  @@index([farmerId, transactionDate(sort: Desc)])
+  @@index([organizationId, paymentStatus, transactionDate(sort: Desc)])
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id                   String              @id @default(cuid())
+  purchaseId           String
+  productId            String
+  // Snapshot fields preserve historical calculation even if product config changes later.
+  productNameSnapshot  String
+  calculationStrategy  CalculationStrategy
+  crateCount           Int?
+  weightPerCrateKg     Decimal?            @db.Decimal(10, 3)
+  grossWeightKg        Decimal?            @db.Decimal(12, 3)
+  tareWeightKg         Decimal?            @db.Decimal(12, 3)
+  netWeightKg          Decimal?            @db.Decimal(12, 3)
+  quantity             Decimal?            @db.Decimal(12, 3)
+  ratePerUnit          Decimal             @db.Decimal(12, 2)
+  lineTotal            Decimal             @db.Decimal(14, 2)
+  calculationBreakdown Json
+  createdAt            DateTime            @default(now())
+
+  purchase Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseId])
+  @@index([productId])
+  @@map("purchase_items")
+}
+
+// ---------- SALES (STRICTLY SEPARATE FROM PURCHASES) ----------
+
+model Sale {
+  id                String            @id @default(cuid())
+  organizationId    String
+  saleRef           String            @unique
+  vendorId          String
+  transactionDate   DateTime          @db.Date
+  subtotal          Decimal           @db.Decimal(14, 2)
+  discountAmount    Decimal           @default(0) @db.Decimal(14, 2)
+  additionalCharges Decimal           @default(0) @db.Decimal(14, 2)
+  deductions        Decimal           @default(0) @db.Decimal(14, 2)
+  netAmount         Decimal           @db.Decimal(14, 2)
+  paidAmount        Decimal           @default(0) @db.Decimal(14, 2)
+  balanceAmount     Decimal           @db.Decimal(14, 2)
+  paymentStatus     PaymentStatus     @default(UNPAID)
+  status            TransactionStatus @default(CONFIRMED)
+  remarks           String?
+  idempotencyKey    String?           @unique
+  createdById       String
+  updatedById       String?
+  approvedById      String?
+  approvedAt        DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  vendor       Vendor              @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  createdBy    User                @relation("SaleCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy    User?               @relation("SaleUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  approvedBy   User?               @relation("SaleApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  items        SaleItem[]
+  allocations  PaymentAllocation[]
+
+  @@index([organizationId, transactionDate(sort: Desc)])
+  @@index([vendorId, transactionDate(sort: Desc)])
+  @@index([organizationId, paymentStatus, transactionDate(sort: Desc)])
+  @@map("sales")
+}
+
+model SaleItem {
+  id                   String              @id @default(cuid())
+  saleId               String
+  productId            String
+  productNameSnapshot  String
+  calculationStrategy  CalculationStrategy
+  crateCount           Int?
+  weightPerCrateKg     Decimal?            @db.Decimal(10, 3)
+  grossWeightKg        Decimal?            @db.Decimal(12, 3)
+  tareWeightKg         Decimal?            @db.Decimal(12, 3)
+  netWeightKg          Decimal?            @db.Decimal(12, 3)
+  quantity             Decimal?            @db.Decimal(12, 3)
+  ratePerUnit          Decimal             @db.Decimal(12, 2)
+  lineTotal            Decimal             @db.Decimal(14, 2)
+  calculationBreakdown Json
+  createdAt            DateTime            @default(now())
+
+  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([saleId])
+  @@index([productId])
+  @@map("sale_items")
+}
+
+// ---------- PAYMENTS & ALLOCATIONS ----------
+
+model PaymentMode {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  payments     Payment[]
+
+  @@unique([organizationId, name])
+  @@map("payment_modes")
+}
+
+model Payment {
+  id                   String              @id @default(cuid())
+  organizationId       String
+  paymentRef           String              @unique
+  direction            PaymentDirection
+  partyType            PartyType
+  partyId              String
+  paymentModeId        String?
+  amount               Decimal             @db.Decimal(14, 2)
+  paymentDate          DateTime            @db.Date
+  transactionReference String?
+  remarks              String?
+  status               PaymentRecordStatus @default(POSTED)
+  reversedOfPaymentId  String?
+  idempotencyKey       String?             @unique
+  createdById          String
+  createdAt            DateTime            @default(now())
+
+  organization Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  paymentMode  PaymentMode?        @relation(fields: [paymentModeId], references: [id], onDelete: SetNull)
+  createdBy    User                @relation("PaymentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  allocations  PaymentAllocation[]
+
+  @@index([organizationId, paymentDate(sort: Desc)])
+  @@index([partyType, partyId, paymentDate(sort: Desc)])
+  @@map("payments")
+}
+
+model PaymentAllocation {
+  id              String   @id @default(cuid())
+  paymentId       String
+  purchaseId      String?
+  saleId          String?
+  allocatedAmount Decimal  @db.Decimal(14, 2)
+  createdAt       DateTime @default(now())
+
+  payment  Payment   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  purchase Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  sale     Sale?     @relation(fields: [saleId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@index([purchaseId])
+  @@index([saleId])
+  @@map("payment_allocations")
+}
+
+// ---------- SYSTEM SETTINGS & APPEND-ONLY AUDIT LOGS ----------
+
+model SystemSetting {
+  id             String   @id @default(cuid())
+  organizationId String
+  key            String
+  value          Json
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, key])
+  @@map("system_settings")
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  actorUserId    String?
+  action         String
+  resourceType   String
+  resourceId     String?
+  beforeState    Json?
+  afterState     Json?
+  ipAddress      String?
+  userAgent      String?
+  requestId      String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  actor        User?        @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([resourceType, resourceId])
+  @@index([actorUserId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}
+
+// ---------- INVENTORY MOVEMENTS (APPEND-ONLY LEDGER) ----------
+
+model InventoryMovement {
+  id             String                @id @default(cuid())
+  organizationId String
+  productId      String
+  movementType   InventoryMovementType
+  crateDelta     Int                   @default(0)
+  weightDeltaKg  Decimal               @default(0) @db.Decimal(12, 3)
+  referenceType  String
+  referenceId    String?
+  referenceCode  String?
+  notes          String?
+  movementDate   DateTime              @db.Date
+  createdById    String
+  createdAt      DateTime              @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  createdBy    User         @relation("InventoryActor", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, productId, movementDate(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([referenceType, referenceId])
+  @@map("inventory_movements")
+}

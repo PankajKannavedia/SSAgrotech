@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ssagrotech-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ssagrotech
+      POSTGRES_USER: ssagrotech_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_only_change_me}
+      TZ: Asia/Kolkata
+    # Bind strictly to localhost so PostgreSQL is never exposed externally.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ssagrotech_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ssagrotech_app -d ssagrotech"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: ssagrotech-redis
+    profiles: ["cache"]
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ssagrotech_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ssagrotech_pgdata:
+  ssagrotech_redisdata:
